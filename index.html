@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uk">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -28,16 +28,16 @@
       touch-action: none;
     }
 
-    /* Subtle dark warm-crimson radial vignette glow behind the heart */
+    /* Subtle radial vignette glow behind the heart (tinted by active theme) */
     #vignette {
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 0;
       background:
-        radial-gradient(ellipse 46% 42% at 50% 36%, rgba(88, 10, 20, 0.26) 0%, rgba(42, 4, 10, 0.12) 42%, rgba(0, 0, 0, 0) 76%),
+        radial-gradient(ellipse 46% 42% at 50% 38%, rgba(88, 10, 20, 0.28) 0%, rgba(42, 4, 10, 0.12) 42%, rgba(0, 0, 0, 0) 76%),
         radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%);
-      transition: opacity 0.6s ease;
+      transition: opacity 0.6s ease, background 0.8s ease;
     }
 
     /* Full-viewport 3D WebGL canvas container */
@@ -45,6 +45,15 @@
       position: fixed;
       inset: 0;
       z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container.dragging {
+      cursor: grabbing;
+    }
+
+    #canvas-container.hover-heart {
+      cursor: pointer;
     }
 
     #canvas-container canvas {
@@ -60,16 +69,15 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 29vh;
-      min-height: 148px;
-      max-height: 310px;
+      height: 28vh;
+      min-height: 142px;
+      max-height: 295px;
       z-index: 2;
       pointer-events: none;
       display: flex;
       justify-content: center;
       overflow: hidden;
       padding: 0 14px;
-      /* Smooth top and bottom fade-to-black masks */
       -webkit-mask-image: linear-gradient(
         to bottom,
         rgba(0, 0, 0, 0) 0%,
@@ -174,28 +182,29 @@
       position: fixed;
       top: 16px;
       right: 16px;
-      z-index: 10;
+      z-index: 20;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       padding: 5px;
       border-radius: 999px;
-      background: rgba(14, 14, 18, 0.42);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      opacity: 0.85;
+      background: rgba(14, 14, 18, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0.92;
       transition: opacity 0.6s ease, background 0.3s ease;
     }
 
     #controls.idle {
-      opacity: 0.22;
+      opacity: 0.34;
     }
 
     #controls:hover,
-    #controls:focus-within {
+    #controls:focus-within,
+    #controls.panel-open {
       opacity: 1 !important;
-      background: rgba(18, 18, 24, 0.68);
+      background: rgba(18, 18, 24, 0.78);
     }
 
     .ctrl-btn {
@@ -204,7 +213,7 @@
       border-radius: 50%;
       border: none;
       background: transparent;
-      color: rgba(232, 232, 240, 0.82);
+      color: rgba(232, 232, 240, 0.85);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -224,7 +233,7 @@
     }
 
     .ctrl-btn.active {
-      background: rgba(56, 198, 255, 0.18);
+      background: rgba(56, 198, 255, 0.2);
       color: #7ee0ff;
     }
 
@@ -238,17 +247,230 @@
       stroke-linejoin: round;
     }
 
+    /* Interactive tuning popover panel */
+    #panel {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      z-index: 20;
+      width: min(268px, calc(100vw - 32px));
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(12, 12, 18, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+      color: #e6e6ee;
+      font-size: 11px;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    #panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(235, 235, 245, 0.75);
+    }
+
+    .panel-row {
+      margin-bottom: 12px;
+    }
+
+    .panel-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .panel-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      color: rgba(226, 226, 236, 0.85);
+    }
+
+    .panel-val {
+      color: #7ee0ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #7ee0ff;
+      box-shadow: 0 0 10px rgba(126, 224, 255, 0.65);
+      border: 2px solid #0b0b10;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #7ee0ff;
+      box-shadow: 0 0 10px rgba(126, 224, 255, 0.65);
+      border: 2px solid #0b0b10;
+      cursor: pointer;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .theme-btn {
+      height: 30px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .theme-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .theme-btn.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .action-btn {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #eef2ff;
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+      text-align: center;
+    }
+
+    .action-btn:hover {
+      background: rgba(126, 224, 255, 0.16);
+      border-color: rgba(126, 224, 255, 0.45);
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Interactive hint pill (fades out gracefully after interaction) */
+    #hint {
+      position: fixed;
+      top: 18px;
+      left: 16px;
+      z-index: 15;
+      max-width: calc(100vw - 260px);
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(14, 14, 20, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(226, 228, 240, 0.84);
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      opacity: 0.92;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #hint.faded {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    @media (max-width: 640px) {
+      #hint {
+        top: auto;
+        bottom: calc(28vh + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 28px);
+        font-size: 10px;
+      }
+      #hint.faded {
+        transform: translate(-50%, 6px);
+      }
+    }
+
+    /* Subtle charge meter ring around pointer when holding on heart */
+    #charge-ring {
+      position: fixed;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(126, 224, 255, 0.8);
+      box-shadow: 0 0 18px rgba(56, 198, 255, 0.45), inset 0 0 12px rgba(56, 198, 255, 0.25);
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.45);
+      transition: opacity 0.16s ease;
+    }
+
     /* Subtle brief mode toast */
     #toast {
       position: fixed;
       top: 62px;
       right: 18px;
-      z-index: 10;
+      z-index: 25;
       padding: 5px 11px;
       border-radius: 999px;
-      background: rgba(14, 14, 20, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: rgba(226, 226, 234, 0.88);
+      background: rgba(14, 14, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(226, 226, 234, 0.92);
       font-size: 11px;
       letter-spacing: 0.03em;
       pointer-events: none;
@@ -266,10 +488,13 @@
 <body>
   <div id="vignette"></div>
   <div id="canvas-container"></div>
+  <div id="charge-ring" aria-hidden="true"></div>
+
+  <div id="hint">Тягніть — обертати · Клік — імпульс · Утримайте — заряд · 2× клік — пірнути</div>
 
   <!-- Minimal top-right control bar -->
-  <div id="controls" aria-label="Controls">
-    <button id="btn-play" class="ctrl-btn" title="Play / Pause (Space)" aria-label="Play or Pause">
+  <div id="controls" aria-label="Керування">
+    <button id="btn-play" class="ctrl-btn" title="Пауза / Старт (Space)" aria-label="Пауза або старт">
       <svg id="icon-pause" viewBox="0 0 24 24">
         <rect x="6" y="4" width="4" height="16" rx="1"></rect>
         <rect x="14" y="4" width="4" height="16" rx="1"></rect>
@@ -279,7 +504,7 @@
       </svg>
     </button>
 
-    <button id="btn-camera" class="ctrl-btn" title="Toggle Free Orbit / Auto Loop (O)" aria-label="Toggle Camera Mode">
+    <button id="btn-camera" class="ctrl-btn active" title="Вільна орбіта / Авто-занурення (O)" aria-label="Режим камери">
       <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"></circle>
         <ellipse cx="12" cy="12" rx="9" ry="3.8"></ellipse>
@@ -287,7 +512,15 @@
       </svg>
     </button>
 
-    <button id="btn-audio" class="ctrl-btn" title="Toggle Heartbeat Audio (M)" aria-label="Toggle Audio">
+    <button id="btn-dive" class="ctrl-btn" title="Пірнути в аорту (D або 2× клік)" aria-label="Пірнути в серце">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="12" cy="12" r="4.5"></circle>
+        <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
+      </svg>
+    </button>
+
+    <button id="btn-audio" class="ctrl-btn" title="Звук серцебиття (M)" aria-label="Звук">
       <svg id="icon-muted" viewBox="0 0 24 24">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <line x1="22" y1="9" x2="16" y2="15"></line>
@@ -300,12 +533,71 @@
       </svg>
     </button>
 
-    <button id="btn-code" class="ctrl-btn active" title="Toggle Code Overlay (C)" aria-label="Toggle Code">
+    <button id="btn-code" class="ctrl-btn active" title="Показати / сховати код (C)" aria-label="Код">
       <svg viewBox="0 0 24 24">
         <polyline points="16 18 22 12 16 6"></polyline>
         <polyline points="8 6 2 12 8 18"></polyline>
       </svg>
     </button>
+
+    <button id="btn-settings" class="ctrl-btn" title="Налаштування взаємодії (S)" aria-label="Налаштування">
+      <svg viewBox="0 0 24 24">
+        <line x1="4" y1="7" x2="20" y2="7"></line>
+        <circle cx="9" cy="7" r="2.2" fill="#0e0e14"></circle>
+        <line x1="4" y1="17" x2="20" y2="17"></line>
+        <circle cx="15" cy="17" r="2.2" fill="#0e0e14"></circle>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Collapsible interactive tuning panel -->
+  <div id="panel" role="dialog" aria-label="Інтерактивні параметри">
+    <div class="panel-header">
+      <span>Інтерактивність</span>
+      <span id="panel-mode-badge" style="color:#7ee0ff;">Орбіта</span>
+    </div>
+
+    <div class="panel-row">
+      <div class="panel-label">
+        <span>Пульс (BPM)</span>
+        <span class="panel-val" id="val-bpm">60</span>
+      </div>
+      <input type="range" id="slider-bpm" min="30" max="140" step="1" value="60" />
+    </div>
+
+    <div class="panel-row">
+      <div class="panel-label">
+        <span>Сяйво (Bloom)</span>
+        <span class="panel-val" id="val-bloom">86%</span>
+      </div>
+      <input type="range" id="slider-bloom" min="25" max="160" step="1" value="86" />
+    </div>
+
+    <div class="panel-row">
+      <div class="panel-label">
+        <span>Реакція на дотик</span>
+        <span class="panel-val" id="val-react">100%</span>
+      </div>
+      <input type="range" id="slider-react" min="0" max="180" step="5" value="100" />
+    </div>
+
+    <div class="panel-row">
+      <div class="panel-label">
+        <span>Палітра</span>
+        <span class="panel-val" id="val-theme">Багряна</span>
+      </div>
+      <div class="theme-grid">
+        <button class="theme-btn active" data-theme="0" title="Багряна та блакитна" style="background: linear-gradient(135deg, #ff1f2d 0%, #8f42ff 55%, #38c6ff 100%);"></button>
+        <button class="theme-btn" data-theme="1" title="Безодня" style="background: linear-gradient(135deg, #0077ff 0%, #00d4ff 55%, #5effc8 100%);"></button>
+        <button class="theme-btn" data-theme="2" title="Сакура і золото" style="background: linear-gradient(135deg, #ff3e88 0%, #ff8cb8 52%, #ffd76a 100%);"></button>
+        <button class="theme-btn" data-theme="3" title="Жар і плазма" style="background: linear-gradient(135deg, #ff4500 0%, #a80044 55%, #c77dff 100%);"></button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button id="btn-pulse-now" class="action-btn">Імпульс хвилі</button>
+      <button id="btn-dive-now" class="action-btn">Пірнути в аорту</button>
+    </div>
   </div>
 
   <div id="toast"></div>
@@ -332,41 +624,44 @@
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
     // =========================================================================
-    // 1. POETIC PSEUDOCODE OVERLAY (EXACT 30 LINES + 1 BLANK LINE)
+    // 1. POETIC PSEUDOCODE OVERLAY
     // =========================================================================
-    const CODE_LINES = [
-      { n: '1',  t: '# ---- a heart is a few rooms and a few roads' },
-      { n: '2',  t: 'def heart(p):' },
-      { n: '3',  t: '    return smooth_union(left_room(p), right_room(p),' },
-      { n: '4',  t: '                        aorta(p), lungs(p), veins(p))' },
-      { n: '5',  t: '' },
-      { n: '6',  t: '# ---- and every inch of it is a spider lily' },
-      { n: '7',  t: 'for p in on_the_skin_of(heart, 5736):' },
-      { n: '8',  t: '    n = normal(heart, p)' },
-      { n: '9',  t: '    lily(p, facing=n, color=RED * max(0, n @ light))' },
-      { n: '10', t: '' },
-      { n: '11', t: 'for road in roads(from_=aorta, to=tip):' },
-      { n: '12', t: '    vein(road)                 # they split 188 times' },
-      { n: '13', t: '' },
-      { n: '14', t: '# ---- lub, dub. sixty times a minute' },
-      { n: '15', t: 'def beat(t):' },
-      { n: '16', t: '    return pulse(t - 0.12) + 0.5 * pulse(t - 0.36)' },
-      { n: '17', t: '' },
-      { n: '18', t: '# ---- what is inside' },
-      { n: '19', t: 'def inside(depth):' },
-      { n: '20', t: '    only = lily(color=BLUE)    # one flower, in the dark' },
-      { n: '21', t: '    only.root = lambda: heart(depth + 1)' },
-      { n: '22', t: '    return only                # smaller, by 1 / 24' },
-      { n: '23', t: '' },
-      { n: '24', t: '# I looked inside my heart to see why it beats.' },
-      { n: '25', t: '# It only beats because you are in it.' },
-      { n: '26', t: '' },
-      { n: '27', t: 'while True:' },
-      { n: '28', t: '    camera.fall(into=aorta)' },
-      { n: '29', t: '    heart = inside(heart).root()' },
-      { n: '30', t: '    heart.beat(t)' },
-      { n: '',   t: '' } // 1 blank line after line 30 for spacing before wrapping
-    ];
+    function getCodeLines(bpm) {
+      const bpmWord = bpm === 60 ? 'sixty' : String(bpm);
+      return [
+        { n: '1',  t: '# ---- a heart is a few rooms and a few roads' },
+        { n: '2',  t: 'def heart(p):' },
+        { n: '3',  t: '    return smooth_union(left_room(p), right_room(p),' },
+        { n: '4',  t: '                        aorta(p), lungs(p), veins(p))' },
+        { n: '5',  t: '' },
+        { n: '6',  t: '# ---- and every inch of it is a spider lily' },
+        { n: '7',  t: 'for p in on_the_skin_of(heart, 5736):' },
+        { n: '8',  t: '    n = normal(heart, p)' },
+        { n: '9',  t: '    lily(p, facing=n, color=RED * max(0, n @ light))' },
+        { n: '10', t: '' },
+        { n: '11', t: 'for road in roads(from_=aorta, to=tip):' },
+        { n: '12', t: '    vein(road)                 # they split 188 times' },
+        { n: '13', t: '' },
+        { n: '14', t: `# ---- lub, dub. ${bpmWord} times a minute` },
+        { n: '15', t: 'def beat(t):' },
+        { n: '16', t: '    return pulse(t - 0.12) + 0.5 * pulse(t - 0.36)' },
+        { n: '17', t: '' },
+        { n: '18', t: '# ---- what is inside' },
+        { n: '19', t: 'def inside(depth):' },
+        { n: '20', t: '    only = lily(color=BLUE)    # one flower, in the dark' },
+        { n: '21', t: '    only.root = lambda: heart(depth + 1)' },
+        { n: '22', t: '    return only                # smaller, by 1 / 24' },
+        { n: '23', t: '' },
+        { n: '24', t: '# I looked inside my heart to see why it beats.' },
+        { n: '25', t: '# It only beats because you are in it.' },
+        { n: '26', t: '' },
+        { n: '27', t: 'while True:' },
+        { n: '28', t: '    camera.fall(into=aorta)' },
+        { n: '29', t: '    heart = inside(heart).root()' },
+        { n: '30', t: '    heart.beat(t)' },
+        { n: '',   t: '' }
+      ];
+    }
 
     function escapeHtml(s) {
       return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -379,7 +674,6 @@
       const commentPart = hashIdx >= 0 ? raw.slice(hashIdx) : '';
 
       let escaped = escapeHtml(codePart);
-      // Subtle monochrome-leaning brightness on keywords & numbers
       escaped = escaped.replace(
         /\b(def|return|for|in|lambda|while|True|RED|BLUE)\b/g,
         '<span class="kw">$1</span>'
@@ -395,17 +689,17 @@
       return escaped;
     }
 
-    function buildCodeOverlay() {
+    function buildCodeOverlay(bpm = 60) {
       const track = document.getElementById('code-track');
+      const lines = getCodeLines(bpm);
       let blockHtml = '<div class="code-block">';
-      for (const line of CODE_LINES) {
+      for (const line of lines) {
         blockHtml += `<div class="code-line"><span class="ln">${line.n}</span><span class="src">${formatCodeLine(line.t)}</span></div>`;
       }
       blockHtml += '</div>';
-      // Duplicate stacked blocks for seamless infinite upward scroll
       track.innerHTML = blockHtml + blockHtml;
     }
-    buildCodeOverlay();
+    buildCodeOverlay(60);
 
     // =========================================================================
     // 2. SEEDED PRNG & MATH HELPERS
@@ -441,7 +735,6 @@
       return t * t * t * (t * (t * 6 - 15) + 10);
     }
 
-    // Polynomial smooth union
     function smin(a, b, k) {
       const h = Math.max(k - Math.abs(a - b), 0.0) / k;
       return Math.min(a, b) - h * h * k * 0.25;
@@ -471,7 +764,6 @@
       return Math.sqrt(dx * dx + dy * dy + dz * dz) - lerp(r1, r2, h);
     }
 
-    // Subtle organic 3D wave noise
     function noise3(x, y, z) {
       return (
         Math.sin(x * 3.1 + y * 2.3) * 0.35 +
@@ -481,43 +773,82 @@
     }
 
     // =========================================================================
-    // 3. ANATOMICAL HEART SDF
+    // 3. COLOR THEMES
+    // =========================================================================
+    const THEMES = [
+      {
+        name: 'Багряна',
+        useOriginalHeart: 1.0,
+        heartLow: new THREE.Color('#ff1f2d'),
+        heartHigh: new THREE.Color('#8f42ff'),
+        lilyDeep: new THREE.Color('#0836ff'),
+        lilyMid: new THREE.Color('#1f8fff'),
+        lilyTip: new THREE.Color('#b8f5ff'),
+        rippleCol: new THREE.Color('#4ce8ff'),
+        bounceCol: new THREE.Color(0.14, 0.62, 1.0),
+        vignette: 'radial-gradient(ellipse 46% 42% at 50% 38%, rgba(88, 10, 20, 0.28) 0%, rgba(42, 4, 10, 0.12) 42%, rgba(0, 0, 0, 0) 76%), radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%)'
+      },
+      {
+        name: 'Безодня',
+        useOriginalHeart: 0.0,
+        heartLow: new THREE.Color('#0078ff'),
+        heartHigh: new THREE.Color('#00e5ff'),
+        lilyDeep: new THREE.Color('#00c888'),
+        lilyMid: new THREE.Color('#38ffbf'),
+        lilyTip: new THREE.Color('#e0fff5'),
+        rippleCol: new THREE.Color('#7affd4'),
+        bounceCol: new THREE.Color(0.18, 0.95, 0.72),
+        vignette: 'radial-gradient(ellipse 46% 42% at 50% 38%, rgba(6, 48, 86, 0.32) 0%, rgba(4, 22, 44, 0.14) 42%, rgba(0, 0, 0, 0) 76%), radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%)'
+      },
+      {
+        name: 'Сакура',
+        useOriginalHeart: 0.0,
+        heartLow: new THREE.Color('#ff367e'),
+        heartHigh: new THREE.Color('#ff9cc4'),
+        lilyDeep: new THREE.Color('#ff8c00'),
+        lilyMid: new THREE.Color('#ffc947'),
+        lilyTip: new THREE.Color('#fff5cc'),
+        rippleCol: new THREE.Color('#ffe082'),
+        bounceCol: new THREE.Color(1.0, 0.78, 0.28),
+        vignette: 'radial-gradient(ellipse 46% 42% at 50% 38%, rgba(92, 16, 48, 0.28) 0%, rgba(44, 8, 24, 0.12) 42%, rgba(0, 0, 0, 0) 76%), radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%)'
+      },
+      {
+        name: 'Жар',
+        useOriginalHeart: 0.0,
+        heartLow: new THREE.Color('#ff3b00'),
+        heartHigh: new THREE.Color('#b00048'),
+        lilyDeep: new THREE.Color('#7b2cbf'),
+        lilyMid: new THREE.Color('#c77dff'),
+        lilyTip: new THREE.Color('#f5e6ff'),
+        rippleCol: new THREE.Color('#ffae42'),
+        bounceCol: new THREE.Color(0.75, 0.35, 1.0),
+        vignette: 'radial-gradient(ellipse 46% 42% at 50% 38%, rgba(102, 24, 8, 0.30) 0%, rgba(48, 10, 4, 0.13) 42%, rgba(0, 0, 0, 0) 76%), radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%)'
+      }
+    ];
+
+    // =========================================================================
+    // 4. ANATOMICAL HEART SDF
     // =========================================================================
     const AORTA_X = -0.06;
     const AORTA_Y = 1.28;
     const AORTA_Z = 0.02;
 
     function heartComponents(x, y, z) {
-      // Subtle organic asymmetry & surface undulation
       const n = noise3(x * 1.15, y * 1.15, z * 1.15) * 0.028;
 
-      // Left ventricle: sculpted lower-right/front tapered main chamber (apex pointing down & ~22° right)
       const lv = sdTaperedCapsule(x, y, z, 0.08, 0.16, 0.02, 0.42, -1.32, 0.08, 0.62, 0.22);
-
-      // Right ventricle: slightly broader anterior-left chamber
       const rv = sdTaperedCapsule(x, y, z, -0.32, 0.14, 0.18, 0.08, -1.06, 0.14, 0.56, 0.26);
-
-      // Mid-ventricle fullness
       const body = sdEllipsoid(x, y, z, -0.04, -0.24, 0.02, 0.78, 0.74, 0.58);
 
       let vent = smin(lv, rv, 0.34);
       vent = smin(vent, body, 0.28);
 
-      // Right atrium: upper-left bulge (viewer's left)
       const ra = sdEllipsoid(x, y, z, -0.62, 0.42, -0.02, 0.42, 0.44, 0.38);
-
-      // Left atrium: upper-right lobe (viewer's right)
       const la = sdEllipsoid(x, y, z, 0.54, 0.46, -0.10, 0.44, 0.42, 0.40);
-
-      // Aorta: prominent thick ascending vessel rising at upper center to AORTA_Y
       const aorta = sdTaperedCapsule(x, y, z, -0.02, 0.42, 0.02, AORTA_X, AORTA_Y, AORTA_Z, 0.38, 0.34);
-
-      // Pulmonary artery: thick curved tubular vessel sweeping diagonally to upper-right
       const pa1 = sdCapsule(x, y, z, -0.18, 0.36, 0.26, 0.28, 0.78, 0.12, 0.26);
       const pa2 = sdCapsule(x, y, z, 0.28, 0.78, 0.12, 0.74, 0.92, -0.08, 0.23);
       const pulm = smin(pa1, pa2, 0.18);
-
-      // Superior vena cava: vertical vessel rising on upper-left
       const vena = sdTaperedCapsule(x, y, z, -0.64, 0.62, -0.08, -0.68, 1.18, -0.12, 0.23, 0.20);
 
       let d = smin(vent, ra, 0.24);
@@ -526,7 +857,6 @@
       d = smin(d, pulm, 0.20);
       d = smin(d, vena, 0.18);
 
-      // Flatten top of aorta cleanly for the blue spider lily crown
       const capDist = y - AORTA_Y;
       d = Math.max(d, capDist - 0.04);
 
@@ -548,12 +878,13 @@
     }
 
     // =========================================================================
-    // 4. SAMPLE ~5,200 EVENLY SPACED POINTS ON HEART SURFACE
+    // 5. SAMPLE ~5,200 EVENLY SPACED POINTS ON HEART SURFACE
     // =========================================================================
     function sampleHeartSurface(targetCount = 5200) {
       const points = [];
       const normals = [];
       const colors = [];
+      const regions = [];
 
       const cellSize = 0.082;
       const minDist = 0.072;
@@ -631,7 +962,6 @@
         let d = heartSDF(x, y, z);
         if (Math.abs(d) > 0.34) continue;
 
-        // Iterative gradient projection onto zero-isosurface
         for (let iter = 0; iter < 4; iter++) {
           heartNormal(x, y, z, tmpN);
           x -= d * tmpN.x;
@@ -642,7 +972,6 @@
 
         if (Math.abs(d) > 0.04) continue;
 
-        // Keep the circular mouth of the aorta clear for the blue spider lily
         const distAortaMouth = Math.hypot(x - AORTA_X, z - AORTA_Z);
         if (y > AORTA_Y - 0.14 && distAortaMouth < 0.38) continue;
 
@@ -654,11 +983,9 @@
         normals.push(tmpN.x, tmpN.y, tmpN.z);
         addToGrid(x, y, z, idx);
 
-        // Anatomical color blending across SDF regions
         const comp = heartComponents(x, y, z);
         const upperMin = Math.min(comp.ra, comp.la, comp.aorta, comp.pulm, comp.vena);
         const grooveNoise = noise3(x * 2.4, y * 2.4, z * 2.4) * 0.14;
-        // Diagonal coronary sulcus transition
         const heightBias = (y - (0.30 + x * 0.14 + grooveNoise)) * 2.2;
         const sdfBias = (comp.vent - upperMin) * 2.8;
         const purpleWeight = smoothstep(-0.35, 0.55, heightBias * 0.55 + sdfBias * 0.45);
@@ -666,33 +993,33 @@
         tmpRed.copy(redPalette[Math.floor(rand() * redPalette.length)]);
         tmpPurp.copy(purplePalette[Math.floor(rand() * purplePalette.length)]);
 
-        // Slight hue & lightness organic shift
         tmpRed.offsetHSL((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.08);
         tmpPurp.offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.10);
 
         tmpCol.copy(tmpRed).lerp(tmpPurp, purpleWeight);
         colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+        regions.push(purpleWeight);
       }
 
       return {
         count: points.length / 3,
         points: new Float32Array(points),
         normals: new Float32Array(normals),
-        colors: new Float32Array(colors)
+        colors: new Float32Array(colors),
+        regions: new Float32Array(regions)
       };
     }
 
     // =========================================================================
-    // 5. LIGHTWEIGHT INSTANCED SPIDER LILY GEOMETRY (Lycoris)
+    // 6. LIGHTWEIGHT INSTANCED SPIDER LILY GEOMETRY (Lycoris)
     // =========================================================================
     function createSpiderLilyGeometry() {
       const positions = [];
       const uvs = [];
-      const parts = []; // 0 = petal base, 1 = petal tip, 2 = stamen base, 3 = stamen tip
+      const parts = [];
       const indices = [];
       let vertOffset = 0;
 
-      // 6 slender outward-and-backward curling ribbon petals (3 segments each)
       const numPetals = 6;
       const pSegs = 3;
       const pLen = 0.082;
@@ -707,7 +1034,6 @@
 
         for (let s = 0; s <= pSegs; s++) {
           const t = s / pSegs;
-          // Arch outward, lift slightly, then curl back downward
           const r = pLen * (t * 0.96 - t * t * t * 0.12);
           const y = Math.sin(t * Math.PI * 0.72) * 0.022 - t * t * 0.032;
           const w = pBaseW * Math.sin(t * Math.PI * 0.85 + 0.25) * (1.0 - t * 0.65);
@@ -728,7 +1054,6 @@
         vertOffset += (pSegs + 1) * 2;
       }
 
-      // 6 thin needle-like curved stamens extending outward along +Y (2 segments each)
       const numStamens = 6;
       const sSegs = 2;
       const sLen = 0.105;
@@ -772,7 +1097,7 @@
     }
 
     // =========================================================================
-    // 6. SHARED HEARTBEAT GLSL SNIPPET
+    // 7. SHARED HEARTBEAT GLSL SNIPPET
     // =========================================================================
     const BEAT_GLSL = /* glsl */ `
       float pulseFn(float x) {
@@ -786,7 +1111,7 @@
     `;
 
     // =========================================================================
-    // 7. SCENE, RENDERER, CAMERA & POST-PROCESSING
+    // 8. SCENE, RENDERER, CAMERA & POST-PROCESSING
     // =========================================================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
@@ -811,26 +1136,27 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.86, // strength
-      0.60, // radius
-      0.39  // threshold
+      0.86,
+      0.60,
+      0.39
     );
     composer.addPass(bloomPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
+    controls.dampingFactor = 0.06;
     controls.enablePan = false;
-    controls.minDistance = 1.8;
-    controls.maxDistance = 14.0;
-    controls.enabled = false;
+    controls.minDistance = 1.85;
+    controls.maxDistance = 13.5;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.65;
+    controls.enabled = true;
 
-    // Master group for the anatomical heart + veins + blue spider lily
     const heartGroup = new THREE.Group();
     scene.add(heartGroup);
 
     // =========================================================================
-    // 8. DARK INNER CORE (PREVENTS SEE-THROUGH GAPS BETWEEN LILIES)
+    // 9. DARK INNER CORE & FAST RAYCAST HIT TARGETS
     // =========================================================================
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0x050002,
@@ -838,7 +1164,6 @@
       opacity: 1.0
     });
     const coreGeo = new THREE.IcosahedronGeometry(0.68, 3);
-    // Slightly project core vertices inward onto heartSDF = -0.05
     const corePos = coreGeo.attributes.position;
     const tmpNrm = new THREE.Vector3();
     for (let i = 0; i < corePos.count; i++) {
@@ -858,8 +1183,23 @@
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     heartGroup.add(coreMesh);
 
+    // Invisible hit proxy slightly larger than the core for responsive touch/hover
+    const hitHeartMesh = new THREE.Mesh(
+      coreGeo,
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitHeartMesh.scale.setScalar(1.08);
+    heartGroup.add(hitHeartMesh);
+
+    const hitCrownMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.88, 16, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitCrownMesh.position.set(AORTA_X, AORTA_Y + 0.35, AORTA_Z);
+    heartGroup.add(hitCrownMesh);
+
     // =========================================================================
-    // 9. INSTANCED HEART SPIDER LILIES (~5,200)
+    // 10. INSTANCED HEART SPIDER LILIES (~5,200) WITH INTERACTIVE SHADERS
     // =========================================================================
     const sampled = sampleHeartSurface(5200);
     const lilyGeo = createSpiderLilyGeometry();
@@ -870,7 +1210,21 @@
       uReveal: { value: 1.0 },
       uOpacity: { value: 1.0 },
       uLilyPos: { value: new THREE.Vector3(AORTA_X, AORTA_Y + 0.18, AORTA_Z) },
-      uLightDir: { value: new THREE.Vector3(-0.65, 0.72, 0.56).normalize() }
+      uLightDir: { value: new THREE.Vector3(-0.65, 0.72, 0.56).normalize() },
+      // Interactive touch / hover / shockwave uniforms
+      uPointerPos: { value: new THREE.Vector3(0, 0, 10) },
+      uPointerStrength: { value: 0.0 },
+      uReactGain: { value: 1.0 },
+      uRippleOrigin: { value: new THREE.Vector3(0, 0, 0) },
+      uRippleTime: { value: 10.0 },
+      uRipplePower: { value: 1.0 },
+      uCharge: { value: 0.0 },
+      // Theme uniforms
+      uUseOrigColor: { value: 1.0 },
+      uThemeLow: { value: THEMES[0].heartLow.clone() },
+      uThemeHigh: { value: THEMES[0].heartHigh.clone() },
+      uRippleCol: { value: THEMES[0].rippleCol.clone() },
+      uBounceCol: { value: THEMES[0].bounceCol.clone() }
     };
 
     const heartMat = new THREE.ShaderMaterial({
@@ -882,10 +1236,18 @@
         attribute float aPart;
         attribute vec3 aInstColor;
         attribute vec3 aInstNormal;
-        attribute vec3 aSeed; // x: phase, y: scale, z: yNorm (0 apex -> 1 aorta)
+        attribute vec3 aSeed; // x: phase, y: scale, z: yNorm
+        attribute float aRegion;
 
         uniform float uTime;
         uniform float uBeatTime;
+        uniform vec3 uPointerPos;
+        uniform float uPointerStrength;
+        uniform float uReactGain;
+        uniform vec3 uRippleOrigin;
+        uniform float uRippleTime;
+        uniform float uRipplePower;
+        uniform float uCharge;
 
         varying vec3 vColor;
         varying vec3 vWorldNormal;
@@ -893,6 +1255,9 @@
         varying float vPart;
         varying float vYNorm;
         varying float vSeedX;
+        varying float vRegion;
+        varying float vTouchGlow;
+        varying float vRippleGlow;
 
         ${BEAT_GLSL}
 
@@ -901,32 +1266,53 @@
           vPart = aPart;
           vYNorm = aSeed.z;
           vSeedX = aSeed.x;
+          vRegion = aRegion;
 
-          // Heartbeat wave with subtle delay from upper chambers to apex
           float delay = (1.0 - aSeed.z) * 0.075;
           float b = beatFn(uBeatTime, delay);
 
+          // Instance center in heartGroup local space
+          vec3 instCenter = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+
+          // 1. Proximity cursor/touch magnetic bloom
+          float distPtr = length(instCenter - uPointerPos);
+          float ptrField = exp(-distPtr * distPtr * 2.8) * uPointerStrength * uReactGain;
+
+          // 2. Expanding bioluminescent shockwave ripple from click/tap
+          float distRip = length(instCenter - uRippleOrigin);
+          float waveRadius = uRippleTime * 2.85;
+          float waveDelta = distRip - waveRadius;
+          float rippleBand = exp(-waveDelta * waveDelta * 14.0) * exp(-uRippleTime * 1.15) * uRipplePower * uReactGain;
+
+          vTouchGlow = clamp(ptrField + uCharge * 0.55, 0.0, 2.2);
+          vRippleGlow = clamp(rippleBand, 0.0, 2.5);
+
           vec3 pos = position;
-
-          // Subtle organic micro-sway on petal tips & stamens
           float flex = aPart >= 2.0 ? (aPart - 2.0) : aPart;
-          float sway = sin(uTime * 1.9 + aSeed.x * 6.2831 + aSeed.z * 3.0) * 0.012 * flex;
+
+          // Organic micro-sway amplified when touched or charged
+          float energy = 1.0 + ptrField * 2.2 + uCharge * 2.5 + rippleBand * 2.0;
+          float sway = sin(uTime * (1.9 + uCharge * 3.5) + aSeed.x * 6.2831 + aSeed.z * 3.0) * 0.012 * flex * energy;
           pos.x += sway;
-          pos.z += cos(uTime * 1.5 + aSeed.x * 6.2831) * 0.010 * flex;
+          pos.z += cos(uTime * 1.5 + aSeed.x * 6.2831) * 0.010 * flex * energy;
 
-          // Slight bloom expansion during beat
-          pos.y += b * 0.012 * flex;
+          // Petals and stamens open/bloom outward on beat, touch, ripple, or charge
+          pos.y += (b * 0.012 + ptrField * 0.045 + rippleBand * 0.065 + uCharge * 0.032) * flex;
+          pos.xz *= 1.0 + (ptrField * 0.25 + rippleBand * 0.35) * flex;
 
-          // Instance transform
           vec4 instWorld = instanceMatrix * vec4(pos, 1.0);
-          // Expand outward along anatomical surface normal during beat
           float amp = 0.048 + 0.024 * (1.0 - aSeed.z);
-          instWorld.xyz += aInstNormal * (b * amp);
+          float displace = b * amp + ptrField * 0.075 + rippleBand * 0.13 + uCharge * 0.045;
+          instWorld.xyz += aInstNormal * displace;
+
+          // Gently part lilies away from pointer touch center
+          if (ptrField > 0.01) {
+            vec3 away = normalize(instCenter - uPointerPos + vec3(0.0001));
+            instWorld.xyz += away * (ptrField * 0.038 * flex);
+          }
 
           vec4 wp = modelMatrix * instWorld;
           vWorldPos = wp.xyz;
-
-          // Combine surface normal with subtle petal curvature
           vWorldNormal = normalize(mat3(modelMatrix) * aInstNormal);
 
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -937,6 +1323,12 @@
         uniform float uOpacity;
         uniform vec3 uLilyPos;
         uniform vec3 uLightDir;
+        uniform float uUseOrigColor;
+        uniform vec3 uThemeLow;
+        uniform vec3 uThemeHigh;
+        uniform vec3 uRippleCol;
+        uniform vec3 uBounceCol;
+        uniform float uCharge;
 
         varying vec3 vColor;
         varying vec3 vWorldNormal;
@@ -944,6 +1336,9 @@
         varying float vPart;
         varying float vYNorm;
         varying float vSeedX;
+        varying float vRegion;
+        varying float vTouchGlow;
+        varying float vRippleGlow;
 
         void main() {
           if (uOpacity <= 0.005) discard;
@@ -951,39 +1346,42 @@
           vec3 n = normalize(vWorldNormal);
           vec3 v = normalize(cameraPosition - vWorldPos);
 
-          // Soft wrap directional key light from upper-left
           float ndl = dot(n, uLightDir);
           float diff = clamp((ndl + 0.32) / 1.32, 0.0, 1.0);
           diff = pow(diff, 1.25);
 
-          // Subtle rim light for crisp silhouette
           float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.35;
 
-          // Part shading: darker core, vivid tips, subtle warm-pale stamen tips
-          vec3 baseCol = vColor;
+          // Blend original red/purple palette with active theme palette
+          float lumVar = 0.78 + 0.44 * vSeedX;
+          vec3 themed = mix(uThemeLow, uThemeHigh, vRegion) * lumVar;
+          vec3 baseCol = mix(themed, vColor, uUseOrigColor);
+
           float partShade = 1.0;
           if (vPart < 1.5) {
             partShade = mix(0.26, 1.24, vPart);
           } else {
             float st = vPart - 2.0;
             partShade = mix(0.75, 1.38, st);
-            baseCol = mix(baseCol, vec3(1.0, 0.86, 0.68), st * 0.32);
+            baseCol = mix(baseCol, vec3(1.0, 0.90, 0.78), st * 0.32);
           }
 
-          // Smooth top-to-bottom reveal wave (from blue lily crown downward)
           float revealFront = mix(1.25, -0.25, uReveal);
           float revealNoise = (vSeedX - 0.5) * 0.14;
           float revealMask = smoothstep(revealFront - 0.22, revealFront + 0.18, vYNorm + revealNoise);
 
-          // Cool-blue bounce illumination from the glowing blue spider lily at the top
           float distLily = length(vWorldPos - uLilyPos);
           float blueBounce = exp(-distLily * 1.45) * 0.55 * (0.35 + 0.65 * max(dot(n, normalize(uLilyPos - vWorldPos)), 0.0));
 
           float ambient = 0.08 * revealMask;
           vec3 col = baseCol * partShade * (ambient + diff * 1.08 * revealMask);
           col += baseCol * rim * revealMask;
-          // Blue bounce remains softly visible even when heart is in silhouette
-          col += vec3(0.14, 0.62, 1.0) * blueBounce * (0.45 + 0.55 * revealMask);
+          col += uBounceCol * blueBounce * (0.45 + 0.55 * revealMask);
+
+          // Interactive bioluminescent aura on hover/touch & shockwave ripple
+          col += mix(baseCol * 1.4, uRippleCol, 0.55) * (vTouchGlow * 0.48) * revealMask;
+          col += uRippleCol * (vRippleGlow * 1.25) * revealMask;
+          col += uRippleCol * (uCharge * 0.22 * (0.5 + 0.5 * vPart)) * revealMask;
 
           gl_FragColor = vec4(col, uOpacity);
         }
@@ -1036,11 +1434,12 @@
     lilyGeo.setAttribute('aInstColor', new THREE.InstancedBufferAttribute(instColors, 3));
     lilyGeo.setAttribute('aInstNormal', new THREE.InstancedBufferAttribute(instNormals, 3));
     lilyGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(instSeeds, 3));
+    lilyGeo.setAttribute('aRegion', new THREE.InstancedBufferAttribute(sampled.regions, 1));
     heartMesh.instanceMatrix.needsUpdate = true;
     heartGroup.add(heartMesh);
 
     // =========================================================================
-    // 10. CORONARY GROOVE & BRANCHING VEINS + MINI-BLOSSOM ACCENTS
+    // 11. CORONARY GROOVE & BRANCHING VEINS + MINI-BLOSSOM ACCENTS
     // =========================================================================
     function buildCoronaryVeins() {
       const veinPositions = [];
@@ -1070,7 +1469,7 @@
         const nPts = pts.length;
         const tVec = new THREE.Vector3();
         const bVec = new THREE.Vector3();
-        const nVec = new THREE.Vector3();
+        const nV = new THREE.Vector3();
         const refUp = new THREE.Vector3(0, 1, 0);
 
         for (let i = 0; i < nPts; i++) {
@@ -1081,16 +1480,16 @@
 
           if (Math.abs(tVec.y) > 0.95) refUp.set(1, 0, 0);
           else refUp.set(0, 1, 0);
-          nVec.crossVectors(tVec, refUp).normalize();
-          bVec.crossVectors(tVec, nVec).normalize();
+          nV.crossVectors(tVec, refUp).normalize();
+          bVec.crossVectors(tVec, nV).normalize();
 
           const yNorm = clamp((pts[i].y + 1.55) / 2.9, 0, 1);
           for (let j = 0; j <= radialSegs; j++) {
             const ang = (j / radialSegs) * Math.PI * 2;
             const ca = Math.cos(ang), sa = Math.sin(ang);
-            const nx = nVec.x * ca + bVec.x * sa;
-            const ny = nVec.y * ca + bVec.y * sa;
-            const nz = nVec.z * ca + bVec.z * sa;
+            const nx = nV.x * ca + bVec.x * sa;
+            const ny = nV.y * ca + bVec.y * sa;
+            const nz = nV.z * ca + bVec.z * sa;
             veinPositions.push(pts[i].x + nx * r, pts[i].y + ny * r, pts[i].z + nz * r);
             veinNormals.push(nx, ny, nz);
             veinYNorms.push(yNorm);
@@ -1119,23 +1518,19 @@
         pts.push(p.clone());
 
         for (let s = 1; s <= steps; s++) {
-          // Slight organic meander
           d.x += (rand() - 0.5) * 0.35;
           d.y += (rand() - 0.5) * 0.25 - (depth > 0 ? 0.12 : 0.02);
           d.z += (rand() - 0.5) * 0.35;
-          // Project direction onto surface tangent plane
           d.addScaledVector(n, -d.dot(n)).normalize();
           p.addScaledVector(d, stepLen);
           projectToSurface(p, n);
           pts.push(p.clone());
 
-          // Scatter mini-blossom accents along groove and branches
           if (rand() < (depth === 0 ? 0.65 : 0.38)) {
             blossomPoints.push(p.clone());
             blossomNormals.push(n.clone());
           }
 
-          // Recursive bifurcation downward
           if (depth < 2 && s > 3 && s < steps - 3 && rand() < (depth === 0 ? 0.24 : 0.14)) {
             const side = rand() < 0.5 ? 1 : -1;
             const bDir = d.clone().applyAxisAngle(n, side * lerp(0.45, 0.95, rand()));
@@ -1150,15 +1545,12 @@
         }
       }
 
-      // Main coronary sulcus (horizontal/diagonal front & back groove)
       const grooveSeeds = [
         { p: new THREE.Vector3(-0.78, 0.28, 0.35), d: new THREE.Vector3(1.0, 0.14, 0.2), steps: 26 },
         { p: new THREE.Vector3(0.72, 0.42, -0.25), d: new THREE.Vector3(-1.0, -0.10, -0.2), steps: 24 },
-        // Anterior descending branches
         { p: new THREE.Vector3(-0.08, 0.34, 0.62), d: new THREE.Vector3(0.32, -1.0, 0.1), steps: 24 },
         { p: new THREE.Vector3(-0.42, 0.24, 0.56), d: new THREE.Vector3(0.18, -1.0, 0.1), steps: 18 },
         { p: new THREE.Vector3(0.34, 0.36, 0.52), d: new THREE.Vector3(0.22, -1.0, -0.1), steps: 18 },
-        // Posterior descending
         { p: new THREE.Vector3(0.05, 0.26, -0.58), d: new THREE.Vector3(0.25, -1.0, 0.0), steps: 20 }
       ];
 
@@ -1177,19 +1569,30 @@
           uBeatTime: heartUniforms.uBeatTime,
           uReveal: heartUniforms.uReveal,
           uOpacity: heartUniforms.uOpacity,
-          uLightDir: heartUniforms.uLightDir
+          uLightDir: heartUniforms.uLightDir,
+          uRippleOrigin: heartUniforms.uRippleOrigin,
+          uRippleTime: heartUniforms.uRippleTime,
+          uRipplePower: heartUniforms.uRipplePower,
+          uRippleCol: heartUniforms.uRippleCol
         },
         transparent: true,
         vertexShader: /* glsl */ `
           attribute float aYNorm;
           uniform float uBeatTime;
+          uniform vec3 uRippleOrigin;
+          uniform float uRippleTime;
+          uniform float uRipplePower;
           varying vec3 vNormal;
           varying float vYNorm;
+          varying float vRip;
           ${BEAT_GLSL}
           void main() {
             vYNorm = aYNorm;
             float b = beatFn(uBeatTime, (1.0 - aYNorm) * 0.075);
-            vec3 pos = position + normalize(position + vec3(0.0, 0.2, 0.0)) * (b * 0.055);
+            float distRip = length(position - uRippleOrigin);
+            float waveDelta = distRip - uRippleTime * 2.85;
+            vRip = exp(-waveDelta * waveDelta * 14.0) * exp(-uRippleTime * 1.15) * uRipplePower;
+            vec3 pos = position + normalize(position + vec3(0.0, 0.2, 0.0)) * (b * 0.055 + vRip * 0.08);
             vNormal = normalize(mat3(modelMatrix) * normal);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
           }
@@ -1198,8 +1601,10 @@
           uniform float uReveal;
           uniform float uOpacity;
           uniform vec3 uLightDir;
+          uniform vec3 uRippleCol;
           varying vec3 vNormal;
           varying float vYNorm;
+          varying float vRip;
           void main() {
             if (uOpacity <= 0.005) discard;
             float revealFront = mix(1.25, -0.25, uReveal);
@@ -1208,6 +1613,7 @@
             vec3 olive = vec3(0.42, 0.56, 0.14);
             vec3 gold = vec3(0.78, 0.66, 0.18);
             vec3 col = mix(olive, gold, diff * 0.55) * (0.28 + diff * 0.95) * mask;
+            col += uRippleCol * vRip * 1.2 * mask;
             gl_FragColor = vec4(col, uOpacity);
           }
         `
@@ -1216,7 +1622,6 @@
       const veinMesh = new THREE.Mesh(veinGeo, veinMat);
       heartGroup.add(veinMesh);
 
-      // Tiny instanced mini-blossom accents nestled along the groove and branches
       const accentPalette = [
         new THREE.Color('#ffd147'),
         new THREE.Color('#ff9e2c'),
@@ -1231,6 +1636,7 @@
       const aCols = new Float32Array(maxAccents * 3);
       const aNrms = new Float32Array(maxAccents * 3);
       const aSeeds = new Float32Array(maxAccents * 3);
+      const aRegions = new Float32Array(maxAccents);
 
       for (let i = 0; i < maxAccents; i++) {
         const p = blossomPoints[i];
@@ -1254,30 +1660,36 @@
         aSeeds[i * 3] = rand();
         aSeeds[i * 3 + 1] = sc;
         aSeeds[i * 3 + 2] = clamp((p.y + 1.55) / 2.9, 0, 1);
+        aRegions[i] = 0.75;
       }
       accentGeo.setAttribute('aInstColor', new THREE.InstancedBufferAttribute(aCols, 3));
       accentGeo.setAttribute('aInstNormal', new THREE.InstancedBufferAttribute(aNrms, 3));
       accentGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(aSeeds, 3));
+      accentGeo.setAttribute('aRegion', new THREE.InstancedBufferAttribute(aRegions, 1));
       accentMesh.instanceMatrix.needsUpdate = true;
       heartGroup.add(accentMesh);
     }
     buildCoronaryVeins();
 
     // =========================================================================
-    // 11. HERO BIOLUMINESCENT BLUE SPIDER LILY (AORTA CROWN)
+    // 12. HERO BIOLUMINESCENT BLUE SPIDER LILY (AORTA CROWN)
     // =========================================================================
     const blueLilyGroup = new THREE.Group();
     blueLilyGroup.position.set(AORTA_X, AORTA_Y, AORTA_Z);
-    blueLilyGroup.rotation.x = 0.14; // ~8° tilt toward the camera
+    blueLilyGroup.rotation.x = 0.14;
     heartGroup.add(blueLilyGroup);
 
     const blueLilyUniforms = {
       uTime: heartUniforms.uTime,
       uBeatTime: heartUniforms.uBeatTime,
-      uOpacity: { value: 1.0 }
+      uOpacity: { value: 1.0 },
+      uExcite: { value: 0.0 },
+      uCharge: heartUniforms.uCharge,
+      uColDeep: { value: THEMES[0].lilyDeep.clone() },
+      uColMid: { value: THEMES[0].lilyMid.clone() },
+      uColTip: { value: THEMES[0].lilyTip.clone() }
     };
 
-    // Soft radial glow sprite texture for glowing anther tips
     function createGlowTexture() {
       const c = document.createElement('canvas');
       c.width = 64;
@@ -1285,8 +1697,8 @@
       const ctx = c.getContext('2d');
       const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
       g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-      g.addColorStop(0.25, 'rgba(184, 244, 255, 0.92)');
-      g.addColorStop(0.55, 'rgba(40, 175, 255, 0.35)');
+      g.addColorStop(0.25, 'rgba(200, 245, 255, 0.92)');
+      g.addColorStop(0.55, 'rgba(110, 200, 255, 0.35)');
       g.addColorStop(1.0, 'rgba(0, 60, 255, 0.0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 64, 64);
@@ -1295,8 +1707,9 @@
       return tex;
     }
 
+    const glowTex = createGlowTexture();
+
     function buildBlueSpiderLily() {
-      // A. Layered Curling Petals (~60 petals in 3 overlapping rings)
       const pPos = [], pUvs = [], pSeeds = [], pIdx = [];
       let vOff = 0;
       const rings = [
@@ -1350,6 +1763,8 @@
           attribute float aSeed;
           uniform float uTime;
           uniform float uBeatTime;
+          uniform float uExcite;
+          uniform float uCharge;
           varying vec2 vUv;
           varying float vSeed;
           ${BEAT_GLSL}
@@ -1357,16 +1772,22 @@
             vUv = uv;
             vSeed = aSeed;
             float b = beatFn(uBeatTime, 0.0);
+            float boost = uExcite + uCharge * 0.9;
             vec3 pos = position;
             float t = uv.y;
-            float sway = sin(uTime * 1.6 + aSeed * 6.2831 + t * 2.0) * 0.025 * t;
-            pos.y += sway + b * 0.055 * t;
-            pos.xz *= 1.0 + b * 0.045 * t;
+            float sway = sin(uTime * (1.6 + boost * 1.4) + aSeed * 6.2831 + t * 2.0) * (0.025 + boost * 0.025) * t;
+            pos.y += sway + (b * 0.055 + boost * 0.14) * t;
+            pos.xz *= 1.0 + (b * 0.045 + boost * 0.12) * t;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
           }
         `,
         fragmentShader: /* glsl */ `
           uniform float uOpacity;
+          uniform float uExcite;
+          uniform float uCharge;
+          uniform vec3 uColDeep;
+          uniform vec3 uColMid;
+          uniform vec3 uColTip;
           varying vec2 vUv;
           varying float vSeed;
           void main() {
@@ -1374,29 +1795,22 @@
             float t = vUv.y;
             float edge = abs(vUv.x - 0.5) * 2.0;
 
-            vec3 deepBlue = vec3(0.03, 0.21, 1.0);
-            vec3 azure = vec3(0.12, 0.56, 1.0);
-            vec3 cyan = vec3(0.22, 0.78, 1.0);
-            vec3 icy = vec3(0.72, 0.96, 1.0);
+            vec3 col = mix(uColDeep, uColMid, smoothstep(0.0, 0.55, t));
+            col = mix(col, uColTip, smoothstep(0.55, 1.0, t) * 0.78 + pow(edge, 2.2) * 0.55);
 
-            vec3 col = mix(deepBlue, azure, smoothstep(0.0, 0.45, t));
-            col = mix(col, cyan, smoothstep(0.35, 0.80, t));
-            col = mix(col, icy, smoothstep(0.65, 1.0, t) * 0.7 + pow(edge, 2.2) * 0.55);
-
-            // Subtle longitudinal rib glow
             float rib = pow(1.0 - edge, 4.0) * 0.35;
-            col += icy * rib;
+            col += uColTip * rib;
 
+            float glow = 1.15 + uExcite * 0.55 + uCharge * 0.55;
             float alpha = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t));
             alpha *= (0.48 + 0.52 * (1.0 - pow(edge, 1.8)));
-            gl_FragColor = vec4(col * 1.15, alpha * 0.72 * uOpacity);
+            gl_FragColor = vec4(col * glow, alpha * 0.72 * uOpacity);
           }
         `
       });
 
       blueLilyGroup.add(new THREE.Mesh(petalGeo, petalMat));
 
-      // B. Radiating Stamen Crown (~168 ultra-slender curving upright filaments)
       const numStamens = 168;
       const sSegs = 10;
       const sPos = [], sUvs = [], sSeeds = [], sIdx = [];
@@ -1452,37 +1866,44 @@
           attribute float aSeed;
           uniform float uTime;
           uniform float uBeatTime;
+          uniform float uExcite;
+          uniform float uCharge;
           varying vec2 vUv;
           ${BEAT_GLSL}
           void main() {
             vUv = uv;
             float t = uv.y;
             float b = beatFn(uBeatTime, 0.0);
+            float boost = uExcite + uCharge * 0.9;
             vec3 pos = position;
-            float swayX = sin(uTime * 1.45 + aSeed * 12.566) * 0.045 * t * t;
-            float swayZ = cos(uTime * 1.25 + aSeed * 9.424) * 0.045 * t * t;
+            float swayX = sin(uTime * (1.45 + boost) + aSeed * 12.566) * (0.045 + boost * 0.04) * t * t;
+            float swayZ = cos(uTime * (1.25 + boost) + aSeed * 9.424) * (0.045 + boost * 0.04) * t * t;
             pos.x += swayX;
             pos.z += swayZ;
-            pos.y *= 1.0 + b * 0.045 * t;
+            pos.y *= 1.0 + (b * 0.045 + boost * 0.14) * t;
+            pos.xz *= 1.0 + boost * 0.09 * t;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
           }
         `,
         fragmentShader: /* glsl */ `
           uniform float uOpacity;
+          uniform float uExcite;
+          uniform float uCharge;
+          uniform vec3 uColDeep;
+          uniform vec3 uColTip;
           varying vec2 vUv;
           void main() {
             if (uOpacity <= 0.005) discard;
             float t = vUv.y;
-            vec3 col = mix(vec3(0.05, 0.28, 1.0), vec3(0.75, 0.96, 1.0), pow(t, 1.2));
+            vec3 col = mix(uColDeep, uColTip, pow(t, 1.15));
             float alpha = smoothstep(0.0, 0.08, t) * (0.35 + 0.55 * t);
-            gl_FragColor = vec4(col * 1.15, alpha * 0.62 * uOpacity);
+            gl_FragColor = vec4(col * (1.15 + uExcite * 0.45 + uCharge * 0.45), alpha * 0.62 * uOpacity);
           }
         `
       });
 
       blueLilyGroup.add(new THREE.Mesh(stamenGeo, stamenMat));
 
-      // C. Glowing Anther Tips (locked to exact stamen tip displacement)
       const tipGeo = new THREE.BufferGeometry();
       tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(tipPos, 3));
       tipGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(tipSeeds, 1));
@@ -1490,7 +1911,7 @@
       const tipMat = new THREE.ShaderMaterial({
         uniforms: {
           ...blueLilyUniforms,
-          uTex: { value: createGlowTexture() },
+          uTex: { value: glowTex },
           uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
         },
         transparent: true,
@@ -1500,37 +1921,41 @@
           attribute float aSeed;
           uniform float uTime;
           uniform float uBeatTime;
+          uniform float uExcite;
+          uniform float uCharge;
           uniform float uPixelRatio;
           varying float vShimmer;
           ${BEAT_GLSL}
           void main() {
             float b = beatFn(uBeatTime, 0.0);
+            float boost = uExcite + uCharge * 0.9;
             vec3 pos = position;
-            pos.x += sin(uTime * 1.45 + aSeed * 12.566) * 0.045;
-            pos.z += cos(uTime * 1.25 + aSeed * 9.424) * 0.045;
-            pos.y *= 1.0 + b * 0.045;
+            pos.x += sin(uTime * (1.45 + boost) + aSeed * 12.566) * (0.045 + boost * 0.04);
+            pos.z += cos(uTime * (1.25 + boost) + aSeed * 9.424) * (0.045 + boost * 0.04);
+            pos.y *= 1.0 + b * 0.045 + boost * 0.14;
+            pos.xz *= 1.0 + boost * 0.09;
 
-            vShimmer = 0.72 + 0.28 * sin(uTime * 4.2 + aSeed * 31.415) + b * 0.35;
+            vShimmer = 0.72 + 0.28 * sin(uTime * 4.2 + aSeed * 31.415) + b * 0.35 + boost * 0.55;
             vec4 mv = modelViewMatrix * vec4(pos, 1.0);
             gl_Position = projectionMatrix * mv;
-            gl_PointSize = clamp((135.0 * uPixelRatio) / max(-mv.z, 0.4), 2.5, 22.0);
+            gl_PointSize = clamp(((135.0 + boost * 55.0) * uPixelRatio) / max(-mv.z, 0.4), 2.5, 26.0);
           }
         `,
         fragmentShader: /* glsl */ `
           uniform sampler2D uTex;
           uniform float uOpacity;
+          uniform vec3 uColTip;
           varying float vShimmer;
           void main() {
             if (uOpacity <= 0.005) discard;
             vec4 tex = texture2D(uTex, gl_PointCoord);
-            gl_FragColor = vec4(tex.rgb * 1.55 * vShimmer, tex.a * uOpacity);
+            gl_FragColor = vec4(tex.rgb * uColTip * 1.65 * vShimmer, tex.a * uOpacity);
           }
         `
       });
 
       blueLilyGroup.add(new THREE.Points(tipGeo, tipMat));
 
-      // D. Abyssal Center Void (pitch-black portal ring inside the crown)
       const voidMat = new THREE.MeshBasicMaterial({
         color: 0x000000,
         side: THREE.DoubleSide
@@ -1547,7 +1972,134 @@
     buildBlueSpiderLily();
 
     // =========================================================================
-    // 12. RECURSIVE DIVE TUNNEL GROUP (~750 DARK-CRIMSON LILIES + SPORES)
+    // 13. INTERACTIVE BIOLUMINESCENT SPORE BURST PARTICLES
+    // =========================================================================
+    const MAX_SPARKS = 220;
+    const sparkPositions = new Float32Array(MAX_SPARKS * 3);
+    const sparkColors = new Float32Array(MAX_SPARKS * 3);
+    const sparkSizes = new Float32Array(MAX_SPARKS);
+    const sparkAlphas = new Float32Array(MAX_SPARKS);
+    const sparks = [];
+
+    for (let i = 0; i < MAX_SPARKS; i++) {
+      sparks.push({
+        active: false,
+        x: 0, y: 0, z: 0,
+        vx: 0, vy: 0, vz: 0,
+        life: 0, maxLife: 1,
+        size: 10
+      });
+    }
+
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+    sparkGeo.setAttribute('aColor', new THREE.BufferAttribute(sparkColors, 3));
+    sparkGeo.setAttribute('aSize', new THREE.BufferAttribute(sparkSizes, 1));
+    sparkGeo.setAttribute('aAlpha', new THREE.BufferAttribute(sparkAlphas, 1));
+
+    const sparkMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: glowTex },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aAlpha;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = aColor;
+          vAlpha = aAlpha;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp((aSize * uPixelRatio) / max(-mv.z, 0.5), 1.0, 28.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uTex;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha <= 0.005) discard;
+          vec4 tex = texture2D(uTex, gl_PointCoord);
+          gl_FragColor = vec4(tex.rgb * vColor * 1.5, tex.a * vAlpha);
+        }
+      `
+    });
+
+    const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+    sparkPoints.frustumCulled = false;
+    heartGroup.add(sparkPoints);
+
+    let sparkCursor = 0;
+    function emitSparks(origin, normal, count, speedScale = 1.0, color = null) {
+      const theme = THEMES[activeTheme];
+      const baseColor = color || theme.rippleCol;
+      for (let i = 0; i < count; i++) {
+        const s = sparks[sparkCursor];
+        sparkCursor = (sparkCursor + 1) % MAX_SPARKS;
+        s.active = true;
+        s.life = 0;
+        s.maxLife = lerp(0.85, 2.1, Math.random());
+        s.x = origin.x + (Math.random() - 0.5) * 0.14;
+        s.y = origin.y + (Math.random() - 0.5) * 0.14;
+        s.z = origin.z + (Math.random() - 0.5) * 0.14;
+
+        const spread = lerp(0.35, 1.15, Math.random()) * speedScale;
+        s.vx = (normal.x * 0.75 + (Math.random() - 0.5) * 1.1) * spread;
+        s.vy = (normal.y * 0.75 + Math.random() * 0.9) * spread;
+        s.vz = (normal.z * 0.75 + (Math.random() - 0.5) * 1.1) * spread;
+        s.size = lerp(42, 115, Math.random());
+
+        const idx = ((sparkCursor - 1 + MAX_SPARKS) % MAX_SPARKS) * 3;
+        const mixTip = Math.random() * 0.5;
+        sparkColors[idx] = lerp(baseColor.r, theme.lilyTip.r, mixTip);
+        sparkColors[idx + 1] = lerp(baseColor.g, theme.lilyTip.g, mixTip);
+        sparkColors[idx + 2] = lerp(baseColor.b, theme.lilyTip.b, mixTip);
+      }
+      sparkGeo.attributes.aColor.needsUpdate = true;
+    }
+
+    function updateSparks(dt) {
+      for (let i = 0; i < MAX_SPARKS; i++) {
+        const s = sparks[i];
+        if (!s.active) {
+          sparkAlphas[i] = 0;
+          continue;
+        }
+        s.life += dt;
+        if (s.life >= s.maxLife) {
+          s.active = false;
+          sparkAlphas[i] = 0;
+          continue;
+        }
+        const t = s.life / s.maxLife;
+        const drag = Math.exp(-dt * 1.6);
+        s.vx *= drag;
+        s.vy = s.vy * drag + dt * 0.25;
+        s.vz *= drag;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.z += s.vz * dt;
+
+        sparkPositions[i * 3] = s.x;
+        sparkPositions[i * 3 + 1] = s.y;
+        sparkPositions[i * 3 + 2] = s.z;
+        sparkSizes[i] = s.size * (1.0 - t * 0.55);
+        sparkAlphas[i] = Math.sin(t * Math.PI) * 0.92;
+      }
+      sparkGeo.attributes.position.needsUpdate = true;
+      sparkGeo.attributes.aSize.needsUpdate = true;
+      sparkGeo.attributes.aAlpha.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 14. RECURSIVE DIVE TUNNEL GROUP (~750 DARK-CRIMSON LILIES + SPORES)
     // =========================================================================
     const tunnelGroup = new THREE.Group();
     tunnelGroup.visible = false;
@@ -1556,7 +2108,9 @@
     const tunnelUniforms = {
       uTime: heartUniforms.uTime,
       uScroll: { value: 0 },
-      uOpacity: { value: 0 }
+      uOpacity: { value: 0 },
+      uColDark: { value: new THREE.Color(0.42, 0.015, 0.055) },
+      uColBright: { value: new THREE.Color(0.76, 0.04, 0.09) }
     };
 
     const TUNNEL_HEIGHT = 24.0;
@@ -1571,8 +2125,8 @@
         depthWrite: false,
         vertexShader: /* glsl */ `
           attribute float aPart;
-          attribute vec3 aOffset; // x: angle, y: y0, z: radius
-          attribute vec3 aTSeed;  // x: scale, y: spin, z: hueVar
+          attribute vec3 aOffset;
+          attribute vec3 aTSeed;
 
           uniform float uTime;
           uniform float uScroll;
@@ -1596,10 +2150,8 @@
             float ang = aOffset.x + uTime * 0.16;
             float r = aOffset.z;
 
-            // Orient lily inward toward the central shaft
             vec3 local = position * (aTSeed.x * 2.1);
             local = rotY(aTSeed.y) * local;
-            // Tilt upward slightly so petals rush past dramatically
             vec3 pos = vec3(cos(ang) * r, y, sin(ang) * r) + local;
 
             vec4 wp = modelMatrix * vec4(pos, 1.0);
@@ -1610,14 +2162,14 @@
           }
         `,
         fragmentShader: /* glsl */ `
+          uniform vec3 uColDark;
+          uniform vec3 uColBright;
           varying float vPart;
           varying float vFade;
           varying float vHue;
           void main() {
             if (vFade <= 0.005) discard;
-            vec3 darkCrimson = vec3(0.42, 0.015, 0.055);
-            vec3 deepRed = vec3(0.76, 0.04, 0.09);
-            vec3 col = mix(darkCrimson, deepRed, vHue);
+            vec3 col = mix(uColDark, uColBright, vHue);
             float shade = vPart < 1.5 ? mix(0.25, 1.15, vPart) : 0.95;
             gl_FragColor = vec4(col * shade, vFade * 0.88);
           }
@@ -1649,7 +2201,6 @@
       tMesh.frustumCulled = false;
       tunnelGroup.add(tMesh);
 
-      // Faint drifting dark-red micro-spores
       const sporeCount = 200;
       const spPos = new Float32Array(sporeCount * 3);
       for (let i = 0; i < sporeCount; i++) {
@@ -1681,11 +2232,12 @@
           }
         `,
         fragmentShader: /* glsl */ `
+          uniform vec3 uColBright;
           varying float vA;
           void main() {
             float d = length(gl_PointCoord - 0.5) * 2.0;
             if (d > 1.0) discard;
-            gl_FragColor = vec4(0.85, 0.12, 0.18, (1.0 - d * d) * vA);
+            gl_FragColor = vec4(uColBright * 1.15, (1.0 - d * d) * vA);
           }
         `
       });
@@ -1696,7 +2248,7 @@
     buildTunnel();
 
     // =========================================================================
-    // 13. WEB AUDIO API HEARTBEAT (60 BPM) + FAINT DARK AMBIENT DRONE
+    // 15. WEB AUDIO API HEARTBEAT (DYNAMIC BPM) + INTERACTIVE CHIME/PULSE
     // =========================================================================
     let audioCtx = null;
     let masterGain = null;
@@ -1713,7 +2265,6 @@
       masterGain.gain.value = 0.0;
       masterGain.connect(audioCtx.destination);
 
-      // Faint dark ambient low drone
       const droneFilter = audioCtx.createBiquadFilter();
       droneFilter.type = 'lowpass';
       droneFilter.frequency.value = 115;
@@ -1750,7 +2301,7 @@
       osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
 
       filter.type = 'lowpass';
-      filter.frequency.value = 140;
+      filter.frequency.value = 145;
 
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(peakGain, now + 0.018);
@@ -1762,6 +2313,28 @@
 
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    }
+
+    function triggerBiolumeChime(intensity = 1.0) {
+      if (!audioCtx || !audioEnabled || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const notes = [329.63, 392.0, 493.88, 587.33, 659.25];
+      const baseFreq = notes[Math.floor(Math.random() * notes.length)];
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.015, now + 0.65);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055 * intensity, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.76);
     }
 
     function setAudio(enabled) {
@@ -1785,11 +2358,85 @@
     }
 
     // =========================================================================
-    // 14. RESPONSIVE FRAMING & CAMERA RECURSION
+    // 16. STATE, FRAMING & THEME APPLICATION
     // =========================================================================
-    const CYCLE_DURATION = 11.0; // seconds per infinite loop
-    let baseDist = 7.4;
-    let frontTargetY = -0.32;
+    const CYCLE_DURATION = 11.0;
+    let baseDist = 7.2;
+    let frontTargetY = -0.25;
+
+    let isPaused = false;
+    let freeOrbit = true; // Interactive orbit enabled right away!
+    let singleDiveActive = false;
+    let codeVisible = true;
+    let panelOpen = false;
+    let activeTheme = 0;
+    let bpm = 60;
+    let baseBloom = 0.86;
+    let elapsed = 0;
+    let beatElapsed = 0;
+    let cycleTime = 0;
+
+    const controlsEl = document.getElementById('controls');
+    const panelEl = document.getElementById('panel');
+    const toastEl = document.getElementById('toast');
+    const vignetteEl = document.getElementById('vignette');
+    const hintEl = document.getElementById('hint');
+    const chargeRingEl = document.getElementById('charge-ring');
+    const modeBadgeEl = document.getElementById('panel-mode-badge');
+
+    let idleTimer = null;
+    let toastTimer = null;
+    let hintDismissed = false;
+
+    function dismissHint() {
+      if (hintDismissed) return;
+      hintDismissed = true;
+      hintEl.classList.add('faded');
+    }
+    setTimeout(dismissHint, 7500);
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1500);
+    }
+
+    function resetIdleTimer() {
+      controlsEl.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (!panelOpen) controlsEl.classList.add('idle');
+      }, 3200);
+    }
+
+    ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+    resetIdleTimer();
+
+    function applyTheme(idx) {
+      activeTheme = idx;
+      const th = THEMES[idx];
+      heartUniforms.uUseOrigColor.value = th.useOriginalHeart;
+      heartUniforms.uThemeLow.value.copy(th.heartLow);
+      heartUniforms.uThemeHigh.value.copy(th.heartHigh);
+      heartUniforms.uRippleCol.value.copy(th.rippleCol);
+      heartUniforms.uBounceCol.value.copy(th.bounceCol);
+
+      blueLilyUniforms.uColDeep.value.copy(th.lilyDeep);
+      blueLilyUniforms.uColMid.value.copy(th.lilyMid);
+      blueLilyUniforms.uColTip.value.copy(th.lilyTip);
+
+      tunnelUniforms.uColDark.value.copy(th.heartLow).multiplyScalar(0.32);
+      tunnelUniforms.uColBright.value.copy(th.heartLow).multiplyScalar(0.76);
+
+      vignetteEl.style.background = th.vignette;
+      document.getElementById('val-theme').textContent = th.name;
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.theme) === idx);
+      });
+    }
 
     function updateResponsiveFraming() {
       const w = window.innerWidth;
@@ -1802,93 +2449,282 @@
       composer.setSize(w, h);
       bloomPass.resolution.set(w, h);
 
-      // Fit full heart + blue lily crown cleanly in the upper ~68% of the viewport
       if (aspect < 0.75) {
-        baseDist = lerp(9.8, 8.2, clamp((aspect - 0.45) / 0.30, 0, 1));
-        frontTargetY = -0.42;
+        baseDist = lerp(9.6, 8.0, clamp((aspect - 0.45) / 0.30, 0, 1));
+        frontTargetY = -0.38;
       } else if (aspect < 1.2) {
-        baseDist = lerp(8.2, 7.2, (aspect - 0.75) / 0.45);
-        frontTargetY = -0.35;
-      } else {
-        baseDist = 7.0;
+        baseDist = lerp(8.0, 7.0, (aspect - 0.75) / 0.45);
         frontTargetY = -0.30;
+      } else {
+        baseDist = 6.9;
+        frontTargetY = -0.24;
       }
 
       if (freeOrbit) {
-        controls.target.set(0, 0.28, 0);
+        controls.target.set(0, frontTargetY + 0.36, 0);
       }
     }
 
     window.addEventListener('resize', updateResponsiveFraming);
 
-    // =========================================================================
-    // 15. INTERACTIVE CONTROLS & IDLE FADE
-    // =========================================================================
-    let isPaused = false;
-    let freeOrbit = false;
-    let codeVisible = true;
-    let elapsed = 0;
-    let cycleTime = 0;
+    function enterFreeOrbit(preserveCamera = false, quiet = false) {
+      freeOrbit = true;
+      singleDiveActive = false;
+      document.getElementById('btn-camera').classList.add('active');
+      document.getElementById('btn-dive').classList.remove('active');
+      modeBadgeEl.textContent = 'Орбіта';
 
-    const controlsEl = document.getElementById('controls');
-    const toastEl = document.getElementById('toast');
-    const vignetteEl = document.getElementById('vignette');
-    let idleTimer = null;
-    let toastTimer = null;
+      const wasFullVisible = heartUniforms.uOpacity.value > 0.65 && heartGroup.scale.x > 0.85;
+      tunnelGroup.visible = false;
+      heartGroup.visible = true;
+      heartGroup.scale.setScalar(1.0);
+      heartGroup.position.set(0, 0, 0);
+      heartGroup.rotation.set(0, 0, 0);
+      heartUniforms.uReveal.value = 1.0;
+      heartUniforms.uOpacity.value = 1.0;
+      coreMat.opacity = 1.0;
+      blueLilyUniforms.uOpacity.value = 1.0;
+      vignetteEl.style.opacity = '1';
 
-    function showToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+      if (!preserveCamera || !wasFullVisible) {
+        camera.position.set(0.32, 0.38, baseDist);
+      }
+      controls.target.set(0, frontTargetY + 0.36, 0);
+      controls.enabled = true;
+      controls.update();
+      if (!quiet) showToast('Вільна орбіта');
     }
 
-    function resetIdleTimer() {
-      controlsEl.classList.remove('idle');
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => controlsEl.classList.add('idle'), 2800);
+    function startDive(loopForever = false) {
+      freeOrbit = false;
+      singleDiveActive = !loopForever;
+      controls.enabled = false;
+      cycleTime = 0.0;
+      document.getElementById('btn-camera').classList.remove('active');
+      document.getElementById('btn-dive').classList.add('active');
+      modeBadgeEl.textContent = loopForever ? 'Авто-цикл' : 'Занурення';
+      showToast(loopForever ? 'Режим авто-занурення' : 'Пірнаємо в аорту…');
     }
 
-    ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach((evt) => {
-      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    // =========================================================================
+    // 17. DIRECT 3D POINTER INTERACTION (HOVER, TAP RIPPLE, HOLD CHARGE, DRAG)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const localHit = new THREE.Vector3();
+    const hitNormal = new THREE.Vector3();
+
+    let pointerTargetStrength = 0.0;
+    let blueLilyExcite = 0.0;
+    let isPointerDown = false;
+    let isDragging = false;
+    let isCharging = false;
+    let chargeLevel = 0.0;
+    let downX = 0, downY = 0, downTime = 0;
+    let lastTapTime = 0;
+    let holdTimer = null;
+    let hoverEmitCooldown = 0;
+    let chargePointLocal = new THREE.Vector3(0, 0.1, 0.7);
+    let chargeNormalLocal = new THREE.Vector3(0, 0, 1);
+
+    function updatePointerNdc(clientX, clientY) {
+      pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+    }
+
+    function raycastHeart(clientX, clientY) {
+      if (!heartGroup.visible || heartUniforms.uOpacity.value < 0.35) return null;
+      updatePointerNdc(clientX, clientY);
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      const hits = raycaster.intersectObjects([hitCrownMesh, hitHeartMesh], false);
+      if (!hits.length) return null;
+
+      const hit = hits[0];
+      localHit.copy(hit.point);
+      heartGroup.worldToLocal(localHit);
+      const isCrown = hit.object === hitCrownMesh;
+
+      if (isCrown) {
+        hitNormal.set(0, 1, 0);
+      } else {
+        heartNormal(localHit.x, localHit.y, localHit.z, hitNormal);
+      }
+
+      return { point: localHit.clone(), normal: hitNormal.clone(), isCrown };
+    }
+
+    function triggerPulseWave(originLocal, normalLocal, power = 1.0, isCrown = false) {
+      heartUniforms.uRippleOrigin.value.copy(originLocal);
+      heartUniforms.uRippleTime.value = 0.0;
+      heartUniforms.uRipplePower.value = power;
+
+      if (isCrown) {
+        blueLilyExcite = Math.min(blueLilyExcite + 1.15 * power, 2.2);
+      } else {
+        blueLilyExcite = Math.min(blueLilyExcite + 0.38 * power, 1.8);
+      }
+
+      const sparkCount = Math.round(18 + 18 * power);
+      emitSparks(
+        originLocal,
+        normalLocal,
+        sparkCount,
+        0.95 + power * 0.45,
+        isCrown ? THEMES[activeTheme].lilyTip : THEMES[activeTheme].rippleCol
+      );
+
+      triggerThump(86, 36, Math.min(0.28 * power, 0.42), 0.22);
+      triggerBiolumeChime(Math.min(power, 1.5));
+    }
+
+    function stopCharging(releaseWave = false) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+      chargeRingEl.style.opacity = '0';
+      if (isCharging && releaseWave && chargeLevel > 0.12) {
+        const power = 1.15 + chargeLevel * 1.45;
+        triggerPulseWave(chargePointLocal, chargeNormalLocal, power, false);
+        blueLilyExcite = Math.min(blueLilyExcite + 1.0 * chargeLevel, 2.2);
+        showToast('Спалах біолюмінесценції!');
+      }
+      isCharging = false;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      dismissHint();
+      if (panelOpen) {
+        panelOpen = false;
+        panelEl.classList.remove('open');
+        controlsEl.classList.remove('panel-open');
+        document.getElementById('btn-settings').classList.remove('active');
+      }
+
+      isPointerDown = true;
+      isDragging = false;
+      downX = e.clientX;
+      downY = e.clientY;
+      downTime = performance.now();
+
+      const hit = raycastHeart(e.clientX, e.clientY);
+      if (hit) {
+        heartUniforms.uPointerPos.value.copy(hit.point);
+        pointerTargetStrength = 1.15;
+        chargePointLocal.copy(hit.point);
+        chargeNormalLocal.copy(hit.normal);
+
+        // Start charging if user holds finger/mouse steady on the heart
+        holdTimer = setTimeout(() => {
+          if (isPointerDown && !isDragging) {
+            isCharging = true;
+            chargeRingEl.style.left = `${downX}px`;
+            chargeRingEl.style.top = `${downY}px`;
+            chargeRingEl.style.opacity = '1';
+          }
+        }, 210);
+      }
     });
-    resetIdleTimer();
 
+    window.addEventListener('pointermove', (e) => {
+      if (isPointerDown) {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (moved > 6) {
+          if (!isDragging) {
+            isDragging = true;
+            stopCharging(false);
+            container.classList.add('dragging');
+            // Grabbing during auto-dive seamlessly hands control to Free Orbit
+            if (!freeOrbit) {
+              enterFreeOrbit(true, false);
+            }
+          }
+        }
+      }
+
+      const hit = raycastHeart(e.clientX, e.clientY);
+      if (hit) {
+        heartUniforms.uPointerPos.value.lerp(hit.point, 0.45);
+        pointerTargetStrength = 1.0;
+        container.classList.add('hover-heart');
+        if (hit.isCrown) {
+          blueLilyExcite = Math.max(blueLilyExcite, 0.45);
+        }
+        if (hoverEmitCooldown <= 0 && !isDragging) {
+          emitSparks(hit.point, hit.normal, 1, 0.55);
+          hoverEmitCooldown = 0.085;
+        }
+      } else {
+        pointerTargetStrength = 0.0;
+        container.classList.remove('hover-heart');
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isPointerDown) return;
+      const dtClick = performance.now() - downTime;
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+      const wasCharging = isCharging;
+
+      isPointerDown = false;
+      container.classList.remove('dragging');
+
+      if (wasCharging) {
+        stopCharging(true);
+        return;
+      }
+      stopCharging(false);
+
+      if (moved <= 7 && dtClick < 280) {
+        const now = performance.now();
+        if (now - lastTapTime < 320) {
+          // Double-tap / double-click triggers recursive dive into aorta
+          lastTapTime = 0;
+          if (freeOrbit) {
+            startDive(false);
+          } else {
+            enterFreeOrbit(false, false);
+          }
+          return;
+        }
+        lastTapTime = now;
+
+        const hit = raycastHeart(e.clientX, e.clientY);
+        if (hit) {
+          triggerPulseWave(hit.point, hit.normal, hit.isCrown ? 1.35 : 1.05, hit.isCrown);
+        }
+      }
+    });
+
+    window.addEventListener('pointercancel', () => {
+      isPointerDown = false;
+      isDragging = false;
+      container.classList.remove('dragging');
+      stopCharging(false);
+    });
+
+    renderer.domElement.addEventListener('wheel', () => {
+      dismissHint();
+      if (!freeOrbit) {
+        enterFreeOrbit(true, true);
+      }
+    }, { passive: true });
+
+    // =========================================================================
+    // 18. UI BUTTONS, SLIDERS & KEYBOARD SHORTCUTS
+    // =========================================================================
     function togglePlay() {
       isPaused = !isPaused;
       document.body.classList.toggle('paused', isPaused);
       document.getElementById('icon-pause').style.display = isPaused ? 'none' : 'block';
       document.getElementById('icon-play').style.display = isPaused ? 'block' : 'none';
-      showToast(isPaused ? 'Paused' : 'Playing');
+      showToast(isPaused ? 'Пауза' : 'Відтворення');
     }
 
     function toggleCameraMode() {
-      freeOrbit = !freeOrbit;
-      document.getElementById('btn-camera').classList.toggle('active', freeOrbit);
-
       if (freeOrbit) {
-        // Immediately show full lit heart at scale 1.0 and hand over to OrbitControls
-        tunnelGroup.visible = false;
-        heartGroup.visible = true;
-        heartGroup.scale.setScalar(1.0);
-        heartGroup.position.set(0, 0, 0);
-        heartGroup.rotation.set(0, 0, 0);
-        heartUniforms.uReveal.value = 1.0;
-        heartUniforms.uOpacity.value = 1.0;
-        coreMat.opacity = 1.0;
-        blueLilyUniforms.uOpacity.value = 1.0;
-        vignetteEl.style.opacity = '1';
-
-        camera.position.set(0.35, 0.35, baseDist);
-        controls.target.set(0, 0.25, 0);
-        controls.enabled = true;
-        controls.update();
-        showToast('Free Orbit');
+        startDive(true);
       } else {
-        controls.enabled = false;
-        // Resume cleanly at start of reveal/front pose
-        cycleTime = CYCLE_DURATION * 0.85;
-        showToast('Auto Recursive Loop');
+        enterFreeOrbit(true, false);
       }
     }
 
@@ -1896,16 +2732,67 @@
       codeVisible = !codeVisible;
       document.getElementById('code-overlay').classList.toggle('hidden', !codeVisible);
       document.getElementById('btn-code').classList.toggle('active', codeVisible);
-      showToast(codeVisible ? 'Code Visible' : 'Code Hidden');
+      showToast(codeVisible ? 'Код показано' : 'Код сховано');
+    }
+
+    function togglePanel() {
+      panelOpen = !panelOpen;
+      panelEl.classList.toggle('open', panelOpen);
+      controlsEl.classList.toggle('panel-open', panelOpen);
+      document.getElementById('btn-settings').classList.toggle('active', panelOpen);
+      if (panelOpen) dismissHint();
     }
 
     document.getElementById('btn-play').addEventListener('click', togglePlay);
     document.getElementById('btn-camera').addEventListener('click', toggleCameraMode);
+    document.getElementById('btn-dive').addEventListener('click', () => startDive(false));
     document.getElementById('btn-audio').addEventListener('click', () => {
       setAudio(!audioEnabled);
-      showToast(audioEnabled ? 'Audio On' : 'Audio Muted');
+      showToast(audioEnabled ? 'Звук увімкнено' : 'Звук вимкнено');
     });
     document.getElementById('btn-code').addEventListener('click', toggleCode);
+    document.getElementById('btn-settings').addEventListener('click', togglePanel);
+
+    // Panel sliders & buttons
+    const sliderBpm = document.getElementById('slider-bpm');
+    const sliderBloom = document.getElementById('slider-bloom');
+    const sliderReact = document.getElementById('slider-react');
+
+    sliderBpm.addEventListener('input', () => {
+      bpm = Number(sliderBpm.value);
+      document.getElementById('val-bpm').textContent = String(bpm);
+      buildCodeOverlay(bpm);
+    });
+
+    sliderBloom.addEventListener('input', () => {
+      const val = Number(sliderBloom.value);
+      baseBloom = val / 100;
+      document.getElementById('val-bloom').textContent = `${val}%`;
+    });
+
+    sliderReact.addEventListener('input', () => {
+      const val = Number(sliderReact.value);
+      heartUniforms.uReactGain.value = val / 100;
+      document.getElementById('val-react').textContent = `${val}%`;
+    });
+
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.theme);
+        applyTheme(idx);
+        triggerPulseWave(new THREE.Vector3(0, 0.25, 0.65), new THREE.Vector3(0, 0.2, 1), 1.15, false);
+        showToast(`Палітра: ${THEMES[idx].name}`);
+      });
+    });
+
+    document.getElementById('btn-pulse-now').addEventListener('click', () => {
+      triggerPulseWave(new THREE.Vector3(AORTA_X, AORTA_Y, AORTA_Z), new THREE.Vector3(0, 1, 0), 1.45, true);
+    });
+
+    document.getElementById('btn-dive-now').addEventListener('click', () => {
+      togglePanel();
+      startDive(false);
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space') {
@@ -1915,14 +2802,18 @@
         toggleCode();
       } else if (e.key === 'o' || e.key === 'O') {
         toggleCameraMode();
+      } else if (e.key === 'd' || e.key === 'D') {
+        startDive(false);
+      } else if (e.key === 's' || e.key === 'S') {
+        togglePanel();
       } else if (e.key === 'm' || e.key === 'M') {
         setAudio(!audioEnabled);
-        showToast(audioEnabled ? 'Audio On' : 'Audio Muted');
+        showToast(audioEnabled ? 'Звук увімкнено' : 'Звук вимкнено');
       }
     });
 
     // =========================================================================
-    // 16. MAIN ANIMATION LOOP
+    // 19. RECURSIVE LOOP & MAIN ANIMATION LOOP
     // =========================================================================
     const clock = new THREE.Clock();
     const camPos = new THREE.Vector3();
@@ -1932,7 +2823,6 @@
     let tunnelScroll = 0;
 
     function updateRecursiveLoop(u, dt) {
-      // Exact front 3/4 pose (matched identically at u = 0.0 and u = 1.0)
       frontPos.set(0.28, 0.35, baseDist);
       const frontTarget = new THREE.Vector3(0, frontTargetY, 0);
 
@@ -1944,9 +2834,7 @@
       let heartRotY = 0.0;
 
       if (u < 0.20) {
-        // Phase 1 — Arc & Dive into the Aorta (0.00 -> 0.20)
         const t = smootherstep(0.0, 0.20, u);
-        // Spherical arc from front to straight above crown
         const phi = lerp(Math.PI * 0.48, 0.02, t);
         const theta = lerp(0.04, 0.12, t);
         const dist = lerp(baseDist, 0.22, Math.pow(t, 1.35));
@@ -1962,7 +2850,6 @@
         lilyOp = 1.0 - smoothstep(0.17, 0.20, u);
         tunnelOp = smoothstep(0.16, 0.20, u);
       } else if (u < 0.42) {
-        // Phase 2 — Fall Through the Hollow Dark Heart (0.20 -> 0.42)
         const drift = (u - 0.20) / 0.22;
         camPos.set(Math.sin(drift * Math.PI * 2) * 0.06, 0.2, Math.cos(drift * Math.PI * 2) * 0.06);
         camTarget.set(0, -10.0, 0);
@@ -1972,16 +2859,14 @@
         tunnelOp = 1.0 - smoothstep(0.36, 0.42, u) * 0.5;
         tunnelScroll += dt * 13.5;
 
-        // Next blue lily begins emerging as a tiny dot at u = 0.34
         if (u > 0.34) {
-          const et = (u - 0.34) / 0.26; // continues through phase 3
+          const et = (u - 0.34) / 0.26;
           heartScale = (1 / 24) * Math.pow(24, smoothstep(0, 1, et));
           reveal = 0.0;
           lilyOp = smoothstep(0.34, 0.40, u);
           heartOp = 1.0;
         }
       } else if (u < 0.62) {
-        // Phase 3 — Next Blue Lily Emerges & Camera Arcs Back (0.42 -> 0.62)
         const t = (u - 0.42) / 0.20;
         const st = smootherstep(0.42, 0.62, u);
 
@@ -2003,12 +2888,10 @@
           camTarget.z + Math.sin(phi) * Math.cos(theta) * dist
         );
 
-        // Heart sits in pitch-black silhouette until u = 0.58
         reveal = smootherstep(0.58, 0.80, u);
         heartOp = 1.0;
         lilyOp = 1.0;
       } else {
-        // Phase 4 — Lighting Reveal & Heartbeat (0.62 -> 1.00)
         const t = (u - 0.62) / 0.38;
         const st = smootherstep(0.62, 1.00, u);
 
@@ -2018,7 +2901,6 @@
         lilyOp = 1.0;
         tunnelOp = 0.0;
 
-        // Gentle orbit that lands identically on frontPos at u = 1.00
         const theta = lerp(-0.10, 0.04, st) + Math.sin(t * Math.PI) * 0.08;
         const phi = Math.PI * 0.48;
         camTarget.copy(frontTarget);
@@ -2030,12 +2912,10 @@
         heartRotY = Math.sin(t * Math.PI * 2) * 0.06;
       }
 
-      // Apply transforms & uniforms
       heartGroup.visible = heartOp > 0.005 || lilyOp > 0.005;
       heartGroup.scale.setScalar(heartScale);
       heartGroup.rotation.y = heartRotY;
 
-      // Center heart depth smoothly during top-down emergence
       if (u >= 0.34 && u < 0.62) {
         const lift = lerp(-5.5, 0.0, smootherstep(0.34, 0.58, u));
         heartGroup.position.set(0, lift, 0);
@@ -2064,37 +2944,82 @@
       const rawDt = Math.min(clock.getDelta(), 0.05);
       const dt = isPaused ? 0 : rawDt;
 
+      // Update interactive charge state smoothly
+      if (isCharging) {
+        chargeLevel = clamp(chargeLevel + rawDt * 0.72, 0, 1);
+        const s = 0.55 + chargeLevel * 0.95;
+        chargeRingEl.style.transform = `translate(-50%, -50%) scale(${s.toFixed(3)})`;
+        if (Math.random() < 0.35) {
+          emitSparks(chargePointLocal, chargeNormalLocal, 1, 0.7 + chargeLevel * 0.8);
+        }
+      } else {
+        chargeLevel = Math.max(0, chargeLevel - rawDt * 3.4);
+      }
+
       elapsed += dt;
-      cycleTime = (cycleTime + dt) % CYCLE_DURATION;
+      // Dynamic beat tempo (accelerates while charging!)
+      const effectiveBpm = bpm + chargeLevel * 55;
+      beatElapsed += dt * (effectiveBpm / 60);
 
       heartUniforms.uTime.value = elapsed;
-      heartUniforms.uBeatTime.value = elapsed; // Exact 60 BPM (1 beat/sec)
+      heartUniforms.uBeatTime.value = beatElapsed;
+      heartUniforms.uCharge.value = chargeLevel;
 
-      // Sync Web Audio lub-dub to exact beat(t) peaks (0.12 and 0.36)
+      // Advance ripple & smooth hover field
+      heartUniforms.uRippleTime.value = Math.min(heartUniforms.uRippleTime.value + rawDt, 10.0);
+      heartUniforms.uPointerStrength.value = lerp(
+        heartUniforms.uPointerStrength.value,
+        pointerTargetStrength,
+        Math.min(1, rawDt * 10)
+      );
+
+      blueLilyExcite = Math.max(0, blueLilyExcite - rawDt * 1.4);
+      blueLilyUniforms.uExcite.value = blueLilyExcite;
+
+      // Dynamic bloom boost on charge and shockwave
+      const ripBoost = Math.exp(-heartUniforms.uRippleTime.value * 2.2) * 0.32 * heartUniforms.uRipplePower.value;
+      bloomPass.strength = baseBloom + chargeLevel * 0.52 + ripBoost;
+
+      hoverEmitCooldown = Math.max(0, hoverEmitCooldown - rawDt);
+      updateSparks(rawDt);
+
+      // Sync Web Audio lub-dub to dynamic beat phase
       if (!isPaused && audioEnabled) {
-        const phase = elapsed % 1.0;
+        const phase = beatElapsed % 1.0;
         if (lastBeatPhase < 0.12 && phase >= 0.12) {
-          triggerThump(82, 38, 0.24, 0.18); // lub
+          triggerThump(82, 38, 0.24, 0.18);
         }
         if (lastBeatPhase < 0.36 && phase >= 0.36) {
-          triggerThump(64, 32, 0.14, 0.15); // dub
+          triggerThump(64, 32, 0.14, 0.15);
         }
         lastBeatPhase = phase;
       }
 
       if (freeOrbit) {
+        controls.autoRotate = !isPaused && !isDragging && !isCharging;
         controls.update();
       } else {
-        const u = cycleTime / CYCLE_DURATION;
-        updateRecursiveLoop(u, dt);
+        cycleTime += dt;
+        if (cycleTime >= CYCLE_DURATION) {
+          if (singleDiveActive) {
+            enterFreeOrbit(true, true);
+          } else {
+            cycleTime = cycleTime % CYCLE_DURATION;
+          }
+        }
+        if (!freeOrbit) {
+          const u = cycleTime / CYCLE_DURATION;
+          updateRecursiveLoop(u, dt);
+        }
       }
 
       composer.render();
     }
 
-    // Initialize framing and start animation loop on load
     window.addEventListener('load', () => {
       updateResponsiveFraming();
+      applyTheme(0);
+      enterFreeOrbit(false, true);
       animate();
     });
   </script>
