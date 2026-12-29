@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bioluminescent Lily Heart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      color: #d8d8de;
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Subtle dark warm-crimson radial vignette glow behind the heart */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 46% 42% at 50% 36%, rgba(88, 10, 20, 0.26) 0%, rgba(42, 4, 10, 0.12) 42%, rgba(0, 0, 0, 0) 76%),
+        radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.65) 100%);
+      transition: opacity 0.6s ease;
+    }
+
+    /* Full-viewport 3D WebGL canvas container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Lower ~28% scrolling poetic pseudocode overlay */
+    #code-overlay {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 29vh;
+      min-height: 148px;
+      max-height: 310px;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+      padding: 0 14px;
+      /* Smooth top and bottom fade-to-black masks */
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.92) 24%,
+        rgba(0, 0, 0, 1) 54%,
+        rgba(0, 0, 0, 0.85) 82%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.92) 24%,
+        rgba(0, 0, 0, 1) 54%,
+        rgba(0, 0, 0, 0.85) 82%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      transition: opacity 0.45s ease;
+    }
+
+    #code-overlay.hidden {
+      opacity: 0;
+    }
+
+    #code-track {
+      display: flex;
+      flex-direction: column;
+      will-change: transform;
+      animation: scrollCode 15.5s linear infinite;
+    }
+
+    body.paused #code-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes scrollCode {
+      0% {
+        transform: translate3d(0, 0, 0);
+      }
+      100% {
+        transform: translate3d(0, -50%, 0);
+      }
+    }
+
+    .code-block {
+      font-size: clamp(9.5px, 1.85vw, 13px);
+      line-height: 1.62;
+      letter-spacing: 0.01em;
+      white-space: pre;
+      font-weight: 400;
+    }
+
+    @media (min-width: 900px) {
+      .code-block {
+        font-size: 13px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .code-block {
+        font-size: 9px;
+        line-height: 1.56;
+      }
+      #code-overlay {
+        padding: 0 8px;
+      }
+    }
+
+    .code-line {
+      display: flex;
+      align-items: baseline;
+    }
+
+    .ln {
+      display: inline-block;
+      width: 2.2em;
+      margin-right: 1.25em;
+      text-align: right;
+      color: #4e4e54;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .src {
+      color: #d8d8de;
+    }
+
+    .kw {
+      color: #f0f0f5;
+      font-weight: 500;
+    }
+
+    .cm {
+      color: #6e6e76;
+    }
+
+    .num {
+      color: #e4e4ec;
+    }
+
+    /* Ultra-minimal top-right control bar */
+    #controls {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(14, 14, 18, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0.85;
+      transition: opacity 0.6s ease, background 0.3s ease;
+    }
+
+    #controls.idle {
+      opacity: 0.22;
+    }
+
+    #controls:hover,
+    #controls:focus-within {
+      opacity: 1 !important;
+      background: rgba(18, 18, 24, 0.68);
+    }
+
+    .ctrl-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: rgba(232, 232, 240, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      padding: 0;
+      outline: none;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(56, 198, 255, 0.18);
+      color: #7ee0ff;
+    }
+
+    .ctrl-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Subtle brief mode toast */
+    #toast {
+      position: fixed;
+      top: 62px;
+      right: 18px;
+      z-index: 10;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(14, 14, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(226, 226, 234, 0.88);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="vignette"></div>
+  <div id="canvas-container"></div>
+
+  <!-- Minimal top-right control bar -->
+  <div id="controls" aria-label="Controls">
+    <button id="btn-play" class="ctrl-btn" title="Play / Pause (Space)" aria-label="Play or Pause">
+      <svg id="icon-pause" viewBox="0 0 24 24">
+        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+      </svg>
+      <svg id="icon-play" viewBox="0 0 24 24" style="display:none;">
+        <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"></polygon>
+      </svg>
+    </button>
+
+    <button id="btn-camera" class="ctrl-btn" title="Toggle Free Orbit / Auto Loop (O)" aria-label="Toggle Camera Mode">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"></circle>
+        <ellipse cx="12" cy="12" rx="9" ry="3.8"></ellipse>
+        <line x1="12" y1="3" x2="12" y2="21"></line>
+      </svg>
+    </button>
+
+    <button id="btn-audio" class="ctrl-btn" title="Toggle Heartbeat Audio (M)" aria-label="Toggle Audio">
+      <svg id="icon-muted" viewBox="0 0 24 24">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="22" y1="9" x2="16" y2="15"></line>
+        <line x1="16" y1="9" x2="22" y2="15"></line>
+      </svg>
+      <svg id="icon-sound" viewBox="0 0 24 24" style="display:none;">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+    </button>
+
+    <button id="btn-code" class="ctrl-btn active" title="Toggle Code Overlay (C)" aria-label="Toggle Code">
+      <svg viewBox="0 0 24 24">
+        <polyline points="16 18 22 12 16 6"></polyline>
+        <polyline points="8 6 2 12 8 18"></polyline>
+      </svg>
+    </button>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Scrolling poetic pseudocode overlay -->
+  <div id="code-overlay" aria-hidden="true">
+    <div id="code-track"></div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // =========================================================================
+    // 1. POETIC PSEUDOCODE OVERLAY (EXACT 30 LINES + 1 BLANK LINE)
+    // =========================================================================
+    const CODE_LINES = [
+      { n: '1',  t: '# ---- a heart is a few rooms and a few roads' },
+      { n: '2',  t: 'def heart(p):' },
+      { n: '3',  t: '    return smooth_union(left_room(p), right_room(p),' },
+      { n: '4',  t: '                        aorta(p), lungs(p), veins(p))' },
+      { n: '5',  t: '' },
+      { n: '6',  t: '# ---- and every inch of it is a spider lily' },
+      { n: '7',  t: 'for p in on_the_skin_of(heart, 5736):' },
+      { n: '8',  t: '    n = normal(heart, p)' },
+      { n: '9',  t: '    lily(p, facing=n, color=RED * max(0, n @ light))' },
+      { n: '10', t: '' },
+      { n: '11', t: 'for road in roads(from_=aorta, to=tip):' },
+      { n: '12', t: '    vein(road)                 # they split 188 times' },
+      { n: '13', t: '' },
+      { n: '14', t: '# ---- lub, dub. sixty times a minute' },
+      { n: '15', t: 'def beat(t):' },
+      { n: '16', t: '    return pulse(t - 0.12) + 0.5 * pulse(t - 0.36)' },
+      { n: '17', t: '' },
+      { n: '18', t: '# ---- what is inside' },
+      { n: '19', t: 'def inside(depth):' },
+      { n: '20', t: '    only = lily(color=BLUE)    # one flower, in the dark' },
+      { n: '21', t: '    only.root = lambda: heart(depth + 1)' },
+      { n: '22', t: '    return only                # smaller, by 1 / 24' },
+      { n: '23', t: '' },
+      { n: '24', t: '# I looked inside my heart to see why it beats.' },
+      { n: '25', t: '# It only beats because you are in it.' },
+      { n: '26', t: '' },
+      { n: '27', t: 'while True:' },
+      { n: '28', t: '    camera.fall(into=aorta)' },
+      { n: '29', t: '    heart = inside(heart).root()' },
+      { n: '30', t: '    heart.beat(t)' },
+      { n: '',   t: '' } // 1 blank line after line 30 for spacing before wrapping
+    ];
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function formatCodeLine(raw) {
+      if (!raw) return ' ';
+      const hashIdx = raw.indexOf('#');
+      let codePart = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+      const commentPart = hashIdx >= 0 ? raw.slice(hashIdx) : '';
+
+      let escaped = escapeHtml(codePart);
+      // Subtle monochrome-leaning brightness on keywords & numbers
+      escaped = escaped.replace(
+        /\b(def|return|for|in|lambda|while|True|RED|BLUE)\b/g,
+        '<span class="kw">$1</span>'
+      );
+      escaped = escaped.replace(
+        /\b(\d+(?:\.\d+)?)\b/g,
+        '<span class="num">$1</span>'
+      );
+
+      if (commentPart) {
+        escaped += '<span class="cm">' + escapeHtml(commentPart) + '</span>';
+      }
+      return escaped;
+    }
+
+    function buildCodeOverlay() {
+      const track = document.getElementById('code-track');
+      let blockHtml = '<div class="code-block">';
+      for (const line of CODE_LINES) {
+        blockHtml += `<div class="code-line"><span class="ln">${line.n}</span><span class="src">${formatCodeLine(line.t)}</span></div>`;
+      }
+      blockHtml += '</div>';
+      // Duplicate stacked blocks for seamless infinite upward scroll
+      track.innerHTML = blockHtml + blockHtml;
+    }
+    buildCodeOverlay();
+
+    // =========================================================================
+    // 2. SEEDED PRNG & MATH HELPERS
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(5736);
+
+    function clamp(x, a, b) {
+      return x < a ? a : x > b ? b : x;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function smootherstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * t * (t * (t * 6 - 15) + 10);
+    }
+
+    // Polynomial smooth union
+    function smin(a, b, k) {
+      const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+      return Math.min(a, b) - h * h * k * 0.25;
+    }
+
+    function sdEllipsoid(px, py, pz, cx, cy, cz, rx, ry, rz) {
+      const x = px - cx, y = py - cy, z = pz - cz;
+      const k0 = Math.sqrt((x / rx) ** 2 + (y / ry) ** 2 + (z / rz) ** 2);
+      if (k0 < 1e-6) return -Math.min(rx, ry, rz);
+      const k1 = Math.sqrt((x / (rx * rx)) ** 2 + (y / (ry * ry)) ** 2 + (z / (rz * rz)) ** 2);
+      return (k0 * (k0 - 1.0)) / k1;
+    }
+
+    function sdCapsule(px, py, pz, ax, ay, az, bx, by, bz, r) {
+      const pax = px - ax, pay = py - ay, paz = pz - az;
+      const bax = bx - ax, bay = by - ay, baz = bz - az;
+      const h = clamp((pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz), 0, 1);
+      const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
+      return Math.sqrt(dx * dx + dy * dy + dz * dz) - r;
+    }
+
+    function sdTaperedCapsule(px, py, pz, ax, ay, az, bx, by, bz, r1, r2) {
+      const pax = px - ax, pay = py - ay, paz = pz - az;
+      const bax = bx - ax, bay = by - ay, baz = bz - az;
+      const h = clamp((pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz), 0, 1);
+      const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
+      return Math.sqrt(dx * dx + dy * dy + dz * dz) - lerp(r1, r2, h);
+    }
+
+    // Subtle organic 3D wave noise
+    function noise3(x, y, z) {
+      return (
+        Math.sin(x * 3.1 + y * 2.3) * 0.35 +
+        Math.cos(y * 4.2 - z * 3.7) * 0.35 +
+        Math.sin(z * 2.9 + x * 4.5) * 0.30
+      );
+    }
+
+    // =========================================================================
+    // 3. ANATOMICAL HEART SDF
+    // =========================================================================
+    const AORTA_X = -0.06;
+    const AORTA_Y = 1.28;
+    const AORTA_Z = 0.02;
+
+    function heartComponents(x, y, z) {
+      // Subtle organic asymmetry & surface undulation
+      const n = noise3(x * 1.15, y * 1.15, z * 1.15) * 0.028;
+
+      // Left ventricle: sculpted lower-right/front tapered main chamber (apex pointing down & ~22° right)
+      const lv = sdTaperedCapsule(x, y, z, 0.08, 0.16, 0.02, 0.42, -1.32, 0.08, 0.62, 0.22);
+
+      // Right ventricle: slightly broader anterior-left chamber
+      const rv = sdTaperedCapsule(x, y, z, -0.32, 0.14, 0.18, 0.08, -1.06, 0.14, 0.56, 0.26);
+
+      // Mid-ventricle fullness
+      const body = sdEllipsoid(x, y, z, -0.04, -0.24, 0.02, 0.78, 0.74, 0.58);
+
+      let vent = smin(lv, rv, 0.34);
+      vent = smin(vent, body, 0.28);
+
+      // Right atrium: upper-left bulge (viewer's left)
+      const ra = sdEllipsoid(x, y, z, -0.62, 0.42, -0.02, 0.42, 0.44, 0.38);
+
+      // Left atrium: upper-right lobe (viewer's right)
+      const la = sdEllipsoid(x, y, z, 0.54, 0.46, -0.10, 0.44, 0.42, 0.40);
+
+      // Aorta: prominent thick ascending vessel rising at upper center to AORTA_Y
+      const aorta = sdTaperedCapsule(x, y, z, -0.02, 0.42, 0.02, AORTA_X, AORTA_Y, AORTA_Z, 0.38, 0.34);
+
+      // Pulmonary artery: thick curved tubular vessel sweeping diagonally to upper-right
+      const pa1 = sdCapsule(x, y, z, -0.18, 0.36, 0.26, 0.28, 0.78, 0.12, 0.26);
+      const pa2 = sdCapsule(x, y, z, 0.28, 0.78, 0.12, 0.74, 0.92, -0.08, 0.23);
+      const pulm = smin(pa1, pa2, 0.18);
+
+      // Superior vena cava: vertical vessel rising on upper-left
+      const vena = sdTaperedCapsule(x, y, z, -0.64, 0.62, -0.08, -0.68, 1.18, -0.12, 0.23, 0.20);
+
+      let d = smin(vent, ra, 0.24);
+      d = smin(d, la, 0.24);
+      d = smin(d, aorta, 0.22);
+      d = smin(d, pulm, 0.20);
+      d = smin(d, vena, 0.18);
+
+      // Flatten top of aorta cleanly for the blue spider lily crown
+      const capDist = y - AORTA_Y;
+      d = Math.max(d, capDist - 0.04);
+
+      return { d: d + n, vent, ra, la, aorta, pulm, vena };
+    }
+
+    function heartSDF(x, y, z) {
+      return heartComponents(x, y, z).d;
+    }
+
+    function heartNormal(x, y, z, out) {
+      const e = 0.008;
+      const dx = heartSDF(x + e, y, z) - heartSDF(x - e, y, z);
+      const dy = heartSDF(x, y + e, z) - heartSDF(x, y - e, z);
+      const dz = heartSDF(x, y, z + e) - heartSDF(x, y, z - e);
+      const len = Math.hypot(dx, dy, dz) || 1;
+      out.set(dx / len, dy / len, dz / len);
+      return out;
+    }
+
+    // =========================================================================
+    // 4. SAMPLE ~5,200 EVENLY SPACED POINTS ON HEART SURFACE
+    // =========================================================================
+    function sampleHeartSurface(targetCount = 5200) {
+      const points = [];
+      const normals = [];
+      const colors = [];
+
+      const cellSize = 0.082;
+      const minDist = 0.072;
+      const minDistSq = minDist * minDist;
+      const grid = new Map();
+
+      function hashKey(ix, iy, iz) {
+        return `${ix},${iy},${iz}`;
+      }
+
+      function isTooClose(x, y, z) {
+        const ix = Math.floor(x / cellSize);
+        const iy = Math.floor(y / cellSize);
+        const iz = Math.floor(z / cellSize);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              const bucket = grid.get(hashKey(ix + dx, iy + dy, iz + dz));
+              if (!bucket) continue;
+              for (let i = 0; i < bucket.length; i++) {
+                const idx = bucket[i] * 3;
+                const px = points[idx] - x;
+                const py = points[idx + 1] - y;
+                const pz = points[idx + 2] - z;
+                if (px * px + py * py + pz * pz < minDistSq) return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
+
+      function addToGrid(x, y, z, index) {
+        const key = hashKey(Math.floor(x / cellSize), Math.floor(y / cellSize), Math.floor(z / cellSize));
+        let bucket = grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          grid.set(key, bucket);
+        }
+        bucket.push(index);
+      }
+
+      const redPalette = [
+        new THREE.Color('#ff1f2d'),
+        new THREE.Color('#e00824'),
+        new THREE.Color('#b3001b'),
+        new THREE.Color('#ff3d2e'),
+        new THREE.Color('#d1001f'),
+        new THREE.Color('#ff4d2e')
+      ];
+
+      const purplePalette = [
+        new THREE.Color('#8f42ff'),
+        new THREE.Color('#6e22d9'),
+        new THREE.Color('#b85cff'),
+        new THREE.Color('#d17aff'),
+        new THREE.Color('#6a1b9a'),
+        new THREE.Color('#9d30c8')
+      ];
+
+      const tmpN = new THREE.Vector3();
+      const tmpRed = new THREE.Color();
+      const tmpPurp = new THREE.Color();
+      const tmpCol = new THREE.Color();
+
+      let attempts = 0;
+      const maxAttempts = targetCount * 48;
+
+      while (points.length / 3 < targetCount && attempts < maxAttempts) {
+        attempts++;
+        let x = lerp(-1.25, 1.20, rand());
+        let y = lerp(-1.62, 1.38, rand());
+        let z = lerp(-0.88, 0.90, rand());
+
+        let d = heartSDF(x, y, z);
+        if (Math.abs(d) > 0.34) continue;
+
+        // Iterative gradient projection onto zero-isosurface
+        for (let iter = 0; iter < 4; iter++) {
+          heartNormal(x, y, z, tmpN);
+          x -= d * tmpN.x;
+          y -= d * tmpN.y;
+          z -= d * tmpN.z;
+          d = heartSDF(x, y, z);
+        }
+
+        if (Math.abs(d) > 0.04) continue;
+
+        // Keep the circular mouth of the aorta clear for the blue spider lily
+        const distAortaMouth = Math.hypot(x - AORTA_X, z - AORTA_Z);
+        if (y > AORTA_Y - 0.14 && distAortaMouth < 0.38) continue;
+
+        if (isTooClose(x, y, z)) continue;
+
+        heartNormal(x, y, z, tmpN);
+        const idx = points.length / 3;
+        points.push(x, y, z);
+        normals.push(tmpN.x, tmpN.y, tmpN.z);
+        addToGrid(x, y, z, idx);
+
+        // Anatomical color blending across SDF regions
+        const comp = heartComponents(x, y, z);
+        const upperMin = Math.min(comp.ra, comp.la, comp.aorta, comp.pulm, comp.vena);
+        const grooveNoise = noise3(x * 2.4, y * 2.4, z * 2.4) * 0.14;
+        // Diagonal coronary sulcus transition
+        const heightBias = (y - (0.30 + x * 0.14 + grooveNoise)) * 2.2;
+        const sdfBias = (comp.vent - upperMin) * 2.8;
+        const purpleWeight = smoothstep(-0.35, 0.55, heightBias * 0.55 + sdfBias * 0.45);
+
+        tmpRed.copy(redPalette[Math.floor(rand() * redPalette.length)]);
+        tmpPurp.copy(purplePalette[Math.floor(rand() * purplePalette.length)]);
+
+        // Slight hue & lightness organic shift
+        tmpRed.offsetHSL((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.08);
+        tmpPurp.offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.10);
+
+        tmpCol.copy(tmpRed).lerp(tmpPurp, purpleWeight);
+        colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      }
+
+      return {
+        count: points.length / 3,
+        points: new Float32Array(points),
+        normals: new Float32Array(normals),
+        colors: new Float32Array(colors)
+      };
+    }
+
+    // =========================================================================
+    // 5. LIGHTWEIGHT INSTANCED SPIDER LILY GEOMETRY (Lycoris)
+    // =========================================================================
+    function createSpiderLilyGeometry() {
+      const positions = [];
+      const uvs = [];
+      const parts = []; // 0 = petal base, 1 = petal tip, 2 = stamen base, 3 = stamen tip
+      const indices = [];
+      let vertOffset = 0;
+
+      // 6 slender outward-and-backward curling ribbon petals (3 segments each)
+      const numPetals = 6;
+      const pSegs = 3;
+      const pLen = 0.082;
+      const pBaseW = 0.014;
+
+      for (let i = 0; i < numPetals; i++) {
+        const angle = (i / numPetals) * Math.PI * 2;
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+        const tx = -sa;
+        const tz = ca;
+
+        for (let s = 0; s <= pSegs; s++) {
+          const t = s / pSegs;
+          // Arch outward, lift slightly, then curl back downward
+          const r = pLen * (t * 0.96 - t * t * t * 0.12);
+          const y = Math.sin(t * Math.PI * 0.72) * 0.022 - t * t * 0.032;
+          const w = pBaseW * Math.sin(t * Math.PI * 0.85 + 0.25) * (1.0 - t * 0.65);
+
+          positions.push(ca * r - tx * w, y, sa * r - tz * w);
+          positions.push(ca * r + tx * w, y, sa * r + tz * w);
+          uvs.push(0, t, 1, t);
+          parts.push(t, t);
+        }
+
+        for (let s = 0; s < pSegs; s++) {
+          const a = vertOffset + s * 2;
+          const b = a + 1;
+          const c = a + 2;
+          const d = a + 3;
+          indices.push(a, c, b, b, c, d);
+        }
+        vertOffset += (pSegs + 1) * 2;
+      }
+
+      // 6 thin needle-like curved stamens extending outward along +Y (2 segments each)
+      const numStamens = 6;
+      const sSegs = 2;
+      const sLen = 0.105;
+
+      for (let i = 0; i < numStamens; i++) {
+        const angle = ((i + 0.5) / numStamens) * Math.PI * 2;
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+        const tx = -sa;
+        const tz = ca;
+
+        for (let s = 0; s <= sSegs; s++) {
+          const t = s / sSegs;
+          const r = 0.008 + t * t * 0.048;
+          const y = t * sLen;
+          const w = lerp(0.0038, 0.0012, t);
+
+          positions.push(ca * r - tx * w, y, sa * r - tz * w);
+          positions.push(ca * r + tx * w, y, sa * r + tz * w);
+          uvs.push(0, t, 1, t);
+          parts.push(2.0 + t, 2.0 + t);
+        }
+
+        for (let s = 0; s < sSegs; s++) {
+          const a = vertOffset + s * 2;
+          const b = a + 1;
+          const c = a + 2;
+          const d = a + 3;
+          indices.push(a, c, b, b, c, d);
+        }
+        vertOffset += (sSegs + 1) * 2;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('aPart', new THREE.Float32BufferAttribute(parts, 1));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // =========================================================================
+    // 6. SHARED HEARTBEAT GLSL SNIPPET
+    // =========================================================================
+    const BEAT_GLSL = /* glsl */ `
+      float pulseFn(float x) {
+        float v = x / 0.045;
+        return exp(-v * v);
+      }
+      float beatFn(float t, float delay) {
+        float phase = fract(t - delay);
+        return pulseFn(phase - 0.12) + 0.5 * pulseFn(phase - 0.36);
+      }
+    `;
+
+    // =========================================================================
+    // 7. SCENE, RENDERER, CAMERA & POST-PROCESSING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.015, 180);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    container.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.86, // strength
+      0.60, // radius
+      0.39  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enablePan = false;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 14.0;
+    controls.enabled = false;
+
+    // Master group for the anatomical heart + veins + blue spider lily
+    const heartGroup = new THREE.Group();
+    scene.add(heartGroup);
+
+    // =========================================================================
+    // 8. DARK INNER CORE (PREVENTS SEE-THROUGH GAPS BETWEEN LILIES)
+    // =========================================================================
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0x050002,
+      transparent: true,
+      opacity: 1.0
+    });
+    const coreGeo = new THREE.IcosahedronGeometry(0.68, 3);
+    // Slightly project core vertices inward onto heartSDF = -0.05
+    const corePos = coreGeo.attributes.position;
+    const tmpNrm = new THREE.Vector3();
+    for (let i = 0; i < corePos.count; i++) {
+      let x = corePos.getX(i) * 1.15;
+      let y = corePos.getY(i) * 1.45 - 0.1;
+      let z = corePos.getZ(i) * 0.9;
+      for (let it = 0; it < 6; it++) {
+        const d = heartSDF(x, y, z) + 0.04;
+        heartNormal(x, y, z, tmpNrm);
+        x -= d * tmpNrm.x;
+        y -= d * tmpNrm.y;
+        z -= d * tmpNrm.z;
+      }
+      corePos.setXYZ(i, x, y, z);
+    }
+    coreGeo.computeVertexNormals();
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    heartGroup.add(coreMesh);
+
+    // =========================================================================
+    // 9. INSTANCED HEART SPIDER LILIES (~5,200)
+    // =========================================================================
+    const sampled = sampleHeartSurface(5200);
+    const lilyGeo = createSpiderLilyGeometry();
+
+    const heartUniforms = {
+      uTime: { value: 0 },
+      uBeatTime: { value: 0 },
+      uReveal: { value: 1.0 },
+      uOpacity: { value: 1.0 },
+      uLilyPos: { value: new THREE.Vector3(AORTA_X, AORTA_Y + 0.18, AORTA_Z) },
+      uLightDir: { value: new THREE.Vector3(-0.65, 0.72, 0.56).normalize() }
+    };
+
+    const heartMat = new THREE.ShaderMaterial({
+      uniforms: heartUniforms,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: true,
+      vertexShader: /* glsl */ `
+        attribute float aPart;
+        attribute vec3 aInstColor;
+        attribute vec3 aInstNormal;
+        attribute vec3 aSeed; // x: phase, y: scale, z: yNorm (0 apex -> 1 aorta)
+
+        uniform float uTime;
+        uniform float uBeatTime;
+
+        varying vec3 vColor;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
+        varying float vPart;
+        varying float vYNorm;
+        varying float vSeedX;
+
+        ${BEAT_GLSL}
+
+        void main() {
+          vColor = aInstColor;
+          vPart = aPart;
+          vYNorm = aSeed.z;
+          vSeedX = aSeed.x;
+
+          // Heartbeat wave with subtle delay from upper chambers to apex
+          float delay = (1.0 - aSeed.z) * 0.075;
+          float b = beatFn(uBeatTime, delay);
+
+          vec3 pos = position;
+
+          // Subtle organic micro-sway on petal tips & stamens
+          float flex = aPart >= 2.0 ? (aPart - 2.0) : aPart;
+          float sway = sin(uTime * 1.9 + aSeed.x * 6.2831 + aSeed.z * 3.0) * 0.012 * flex;
+          pos.x += sway;
+          pos.z += cos(uTime * 1.5 + aSeed.x * 6.2831) * 0.010 * flex;
+
+          // Slight bloom expansion during beat
+          pos.y += b * 0.012 * flex;
+
+          // Instance transform
+          vec4 instWorld = instanceMatrix * vec4(pos, 1.0);
+          // Expand outward along anatomical surface normal during beat
+          float amp = 0.048 + 0.024 * (1.0 - aSeed.z);
+          instWorld.xyz += aInstNormal * (b * amp);
+
+          vec4 wp = modelMatrix * instWorld;
+          vWorldPos = wp.xyz;
+
+          // Combine surface normal with subtle petal curvature
+          vWorldNormal = normalize(mat3(modelMatrix) * aInstNormal);
+
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uReveal;
+        uniform float uOpacity;
+        uniform vec3 uLilyPos;
+        uniform vec3 uLightDir;
+
+        varying vec3 vColor;
+        varying vec3 vWorldNormal;
+        varying vec3 vWorldPos;
+        varying float vPart;
+        varying float vYNorm;
+        varying float vSeedX;
+
+        void main() {
+          if (uOpacity <= 0.005) discard;
+
+          vec3 n = normalize(vWorldNormal);
+          vec3 v = normalize(cameraPosition - vWorldPos);
+
+          // Soft wrap directional key light from upper-left
+          float ndl = dot(n, uLightDir);
+          float diff = clamp((ndl + 0.32) / 1.32, 0.0, 1.0);
+          diff = pow(diff, 1.25);
+
+          // Subtle rim light for crisp silhouette
+          float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.35;
+
+          // Part shading: darker core, vivid tips, subtle warm-pale stamen tips
+          vec3 baseCol = vColor;
+          float partShade = 1.0;
+          if (vPart < 1.5) {
+            partShade = mix(0.26, 1.24, vPart);
+          } else {
+            float st = vPart - 2.0;
+            partShade = mix(0.75, 1.38, st);
+            baseCol = mix(baseCol, vec3(1.0, 0.86, 0.68), st * 0.32);
+          }
+
+          // Smooth top-to-bottom reveal wave (from blue lily crown downward)
+          float revealFront = mix(1.25, -0.25, uReveal);
+          float revealNoise = (vSeedX - 0.5) * 0.14;
+          float revealMask = smoothstep(revealFront - 0.22, revealFront + 0.18, vYNorm + revealNoise);
+
+          // Cool-blue bounce illumination from the glowing blue spider lily at the top
+          float distLily = length(vWorldPos - uLilyPos);
+          float blueBounce = exp(-distLily * 1.45) * 0.55 * (0.35 + 0.65 * max(dot(n, normalize(uLilyPos - vWorldPos)), 0.0));
+
+          float ambient = 0.08 * revealMask;
+          vec3 col = baseCol * partShade * (ambient + diff * 1.08 * revealMask);
+          col += baseCol * rim * revealMask;
+          // Blue bounce remains softly visible even when heart is in silhouette
+          col += vec3(0.14, 0.62, 1.0) * blueBounce * (0.45 + 0.55 * revealMask);
+
+          gl_FragColor = vec4(col, uOpacity);
+        }
+      `
+    });
+
+    const heartMesh = new THREE.InstancedMesh(lilyGeo, heartMat, sampled.count);
+    const instColors = new Float32Array(sampled.count * 3);
+    const instNormals = new Float32Array(sampled.count * 3);
+    const instSeeds = new Float32Array(sampled.count * 3);
+
+    const dummy = new THREE.Object3D();
+    const upVec = new THREE.Vector3(0, 1, 0);
+    const nVec = new THREE.Vector3();
+    const qAlign = new THREE.Quaternion();
+    const qSpin = new THREE.Quaternion();
+
+    for (let i = 0; i < sampled.count; i++) {
+      const i3 = i * 3;
+      const px = sampled.points[i3];
+      const py = sampled.points[i3 + 1];
+      const pz = sampled.points[i3 + 2];
+
+      nVec.set(sampled.normals[i3], sampled.normals[i3 + 1], sampled.normals[i3 + 2]).normalize();
+
+      qAlign.setFromUnitVectors(upVec, nVec);
+      qSpin.setFromAxisAngle(upVec, rand() * Math.PI * 2);
+      dummy.position.set(px, py, pz);
+      dummy.quaternion.copy(qAlign).multiply(qSpin);
+
+      const sc = lerp(0.76, 1.34, rand());
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      heartMesh.setMatrixAt(i, dummy.matrix);
+
+      instColors[i3] = sampled.colors[i3];
+      instColors[i3 + 1] = sampled.colors[i3 + 1];
+      instColors[i3 + 2] = sampled.colors[i3 + 2];
+
+      instNormals[i3] = nVec.x;
+      instNormals[i3 + 1] = nVec.y;
+      instNormals[i3 + 2] = nVec.z;
+
+      const yNorm = clamp((py + 1.55) / 2.9, 0, 1);
+      instSeeds[i3] = rand();
+      instSeeds[i3 + 1] = sc;
+      instSeeds[i3 + 2] = yNorm;
+    }
+
+    lilyGeo.setAttribute('aInstColor', new THREE.InstancedBufferAttribute(instColors, 3));
+    lilyGeo.setAttribute('aInstNormal', new THREE.InstancedBufferAttribute(instNormals, 3));
+    lilyGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(instSeeds, 3));
+    heartMesh.instanceMatrix.needsUpdate = true;
+    heartGroup.add(heartMesh);
+
+    // =========================================================================
+    // 10. CORONARY GROOVE & BRANCHING VEINS + MINI-BLOSSOM ACCENTS
+    // =========================================================================
+    function buildCoronaryVeins() {
+      const veinPositions = [];
+      const veinNormals = [];
+      const veinIndices = [];
+      const veinYNorms = [];
+      let vOff = 0;
+
+      const blossomPoints = [];
+      const blossomNormals = [];
+
+      function projectToSurface(p, outN) {
+        let x = p.x, y = p.y, z = p.z;
+        for (let i = 0; i < 4; i++) {
+          const d = heartSDF(x, y, z) - 0.018;
+          heartNormal(x, y, z, outN);
+          x -= d * outN.x;
+          y -= d * outN.y;
+          z -= d * outN.z;
+        }
+        p.set(x, y, z);
+        heartNormal(x, y, z, outN);
+      }
+
+      function addTubePath(pts, rStart, rEnd) {
+        const radialSegs = 5;
+        const nPts = pts.length;
+        const tVec = new THREE.Vector3();
+        const bVec = new THREE.Vector3();
+        const nVec = new THREE.Vector3();
+        const refUp = new THREE.Vector3(0, 1, 0);
+
+        for (let i = 0; i < nPts; i++) {
+          const t = i / (nPts - 1);
+          const r = lerp(rStart, rEnd, t);
+          if (i < nPts - 1) tVec.subVectors(pts[i + 1], pts[i]).normalize();
+          else tVec.subVectors(pts[i], pts[i - 1]).normalize();
+
+          if (Math.abs(tVec.y) > 0.95) refUp.set(1, 0, 0);
+          else refUp.set(0, 1, 0);
+          nVec.crossVectors(tVec, refUp).normalize();
+          bVec.crossVectors(tVec, nVec).normalize();
+
+          const yNorm = clamp((pts[i].y + 1.55) / 2.9, 0, 1);
+          for (let j = 0; j <= radialSegs; j++) {
+            const ang = (j / radialSegs) * Math.PI * 2;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            const nx = nVec.x * ca + bVec.x * sa;
+            const ny = nVec.y * ca + bVec.y * sa;
+            const nz = nVec.z * ca + bVec.z * sa;
+            veinPositions.push(pts[i].x + nx * r, pts[i].y + ny * r, pts[i].z + nz * r);
+            veinNormals.push(nx, ny, nz);
+            veinYNorms.push(yNorm);
+          }
+        }
+
+        const stride = radialSegs + 1;
+        for (let i = 0; i < nPts - 1; i++) {
+          for (let j = 0; j < radialSegs; j++) {
+            const a = vOff + i * stride + j;
+            const b = a + stride;
+            const c = b + 1;
+            const d = a + 1;
+            veinIndices.push(a, b, d, b, c, d);
+          }
+        }
+        vOff += nPts * stride;
+      }
+
+      function growBranch(start, dir, steps, stepLen, rStart, depth) {
+        const pts = [];
+        const p = start.clone();
+        const d = dir.clone().normalize();
+        const n = new THREE.Vector3();
+        projectToSurface(p, n);
+        pts.push(p.clone());
+
+        for (let s = 1; s <= steps; s++) {
+          // Slight organic meander
+          d.x += (rand() - 0.5) * 0.35;
+          d.y += (rand() - 0.5) * 0.25 - (depth > 0 ? 0.12 : 0.02);
+          d.z += (rand() - 0.5) * 0.35;
+          // Project direction onto surface tangent plane
+          d.addScaledVector(n, -d.dot(n)).normalize();
+          p.addScaledVector(d, stepLen);
+          projectToSurface(p, n);
+          pts.push(p.clone());
+
+          // Scatter mini-blossom accents along groove and branches
+          if (rand() < (depth === 0 ? 0.65 : 0.38)) {
+            blossomPoints.push(p.clone());
+            blossomNormals.push(n.clone());
+          }
+
+          // Recursive bifurcation downward
+          if (depth < 2 && s > 3 && s < steps - 3 && rand() < (depth === 0 ? 0.24 : 0.14)) {
+            const side = rand() < 0.5 ? 1 : -1;
+            const bDir = d.clone().applyAxisAngle(n, side * lerp(0.45, 0.95, rand()));
+            bDir.y -= 0.35;
+            bDir.addScaledVector(n, -bDir.dot(n)).normalize();
+            growBranch(p, bDir, Math.floor(steps * 0.68), stepLen * 0.9, lerp(rStart, 0.005, s / steps) * 0.78, depth + 1);
+          }
+        }
+
+        if (pts.length >= 2) {
+          addTubePath(pts, rStart, rStart * 0.38);
+        }
+      }
+
+      // Main coronary sulcus (horizontal/diagonal front & back groove)
+      const grooveSeeds = [
+        { p: new THREE.Vector3(-0.78, 0.28, 0.35), d: new THREE.Vector3(1.0, 0.14, 0.2), steps: 26 },
+        { p: new THREE.Vector3(0.72, 0.42, -0.25), d: new THREE.Vector3(-1.0, -0.10, -0.2), steps: 24 },
+        // Anterior descending branches
+        { p: new THREE.Vector3(-0.08, 0.34, 0.62), d: new THREE.Vector3(0.32, -1.0, 0.1), steps: 24 },
+        { p: new THREE.Vector3(-0.42, 0.24, 0.56), d: new THREE.Vector3(0.18, -1.0, 0.1), steps: 18 },
+        { p: new THREE.Vector3(0.34, 0.36, 0.52), d: new THREE.Vector3(0.22, -1.0, -0.1), steps: 18 },
+        // Posterior descending
+        { p: new THREE.Vector3(0.05, 0.26, -0.58), d: new THREE.Vector3(0.25, -1.0, 0.0), steps: 20 }
+      ];
+
+      for (const seed of grooveSeeds) {
+        growBranch(seed.p, seed.d, seed.steps, 0.068, 0.017, 0);
+      }
+
+      const veinGeo = new THREE.BufferGeometry();
+      veinGeo.setAttribute('position', new THREE.Float32BufferAttribute(veinPositions, 3));
+      veinGeo.setAttribute('normal', new THREE.Float32BufferAttribute(veinNormals, 3));
+      veinGeo.setAttribute('aYNorm', new THREE.Float32BufferAttribute(veinYNorms, 1));
+      veinGeo.setIndex(veinIndices);
+
+      const veinMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uBeatTime: heartUniforms.uBeatTime,
+          uReveal: heartUniforms.uReveal,
+          uOpacity: heartUniforms.uOpacity,
+          uLightDir: heartUniforms.uLightDir
+        },
+        transparent: true,
+        vertexShader: /* glsl */ `
+          attribute float aYNorm;
+          uniform float uBeatTime;
+          varying vec3 vNormal;
+          varying float vYNorm;
+          ${BEAT_GLSL}
+          void main() {
+            vYNorm = aYNorm;
+            float b = beatFn(uBeatTime, (1.0 - aYNorm) * 0.075);
+            vec3 pos = position + normalize(position + vec3(0.0, 0.2, 0.0)) * (b * 0.055);
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uReveal;
+          uniform float uOpacity;
+          uniform vec3 uLightDir;
+          varying vec3 vNormal;
+          varying float vYNorm;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            float revealFront = mix(1.25, -0.25, uReveal);
+            float mask = smoothstep(revealFront - 0.20, revealFront + 0.16, vYNorm);
+            float diff = clamp((dot(normalize(vNormal), uLightDir) + 0.4) / 1.4, 0.0, 1.0);
+            vec3 olive = vec3(0.42, 0.56, 0.14);
+            vec3 gold = vec3(0.78, 0.66, 0.18);
+            vec3 col = mix(olive, gold, diff * 0.55) * (0.28 + diff * 0.95) * mask;
+            gl_FragColor = vec4(col, uOpacity);
+          }
+        `
+      });
+
+      const veinMesh = new THREE.Mesh(veinGeo, veinMat);
+      heartGroup.add(veinMesh);
+
+      // Tiny instanced mini-blossom accents nestled along the groove and branches
+      const accentPalette = [
+        new THREE.Color('#ffd147'),
+        new THREE.Color('#ff9e2c'),
+        new THREE.Color('#a8e05f'),
+        new THREE.Color('#ff756b'),
+        new THREE.Color('#ffd6e0')
+      ];
+
+      const maxAccents = Math.min(blossomPoints.length, 240);
+      const accentGeo = lilyGeo.clone();
+      const accentMesh = new THREE.InstancedMesh(accentGeo, heartMat, maxAccents);
+      const aCols = new Float32Array(maxAccents * 3);
+      const aNrms = new Float32Array(maxAccents * 3);
+      const aSeeds = new Float32Array(maxAccents * 3);
+
+      for (let i = 0; i < maxAccents; i++) {
+        const p = blossomPoints[i];
+        const n = blossomNormals[i];
+        qAlign.setFromUnitVectors(upVec, n);
+        qSpin.setFromAxisAngle(upVec, rand() * Math.PI * 2);
+        dummy.position.copy(p).addScaledVector(n, 0.012);
+        dummy.quaternion.copy(qAlign).multiply(qSpin);
+        const sc = lerp(0.38, 0.68, rand());
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        accentMesh.setMatrixAt(i, dummy.matrix);
+
+        const c = accentPalette[Math.floor(rand() * accentPalette.length)];
+        aCols[i * 3] = c.r;
+        aCols[i * 3 + 1] = c.g;
+        aCols[i * 3 + 2] = c.b;
+        aNrms[i * 3] = n.x;
+        aNrms[i * 3 + 1] = n.y;
+        aNrms[i * 3 + 2] = n.z;
+        aSeeds[i * 3] = rand();
+        aSeeds[i * 3 + 1] = sc;
+        aSeeds[i * 3 + 2] = clamp((p.y + 1.55) / 2.9, 0, 1);
+      }
+      accentGeo.setAttribute('aInstColor', new THREE.InstancedBufferAttribute(aCols, 3));
+      accentGeo.setAttribute('aInstNormal', new THREE.InstancedBufferAttribute(aNrms, 3));
+      accentGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(aSeeds, 3));
+      accentMesh.instanceMatrix.needsUpdate = true;
+      heartGroup.add(accentMesh);
+    }
+    buildCoronaryVeins();
+
+    // =========================================================================
+    // 11. HERO BIOLUMINESCENT BLUE SPIDER LILY (AORTA CROWN)
+    // =========================================================================
+    const blueLilyGroup = new THREE.Group();
+    blueLilyGroup.position.set(AORTA_X, AORTA_Y, AORTA_Z);
+    blueLilyGroup.rotation.x = 0.14; // ~8° tilt toward the camera
+    heartGroup.add(blueLilyGroup);
+
+    const blueLilyUniforms = {
+      uTime: heartUniforms.uTime,
+      uBeatTime: heartUniforms.uBeatTime,
+      uOpacity: { value: 1.0 }
+    };
+
+    // Soft radial glow sprite texture for glowing anther tips
+    function createGlowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      g.addColorStop(0.25, 'rgba(184, 244, 255, 0.92)');
+      g.addColorStop(0.55, 'rgba(40, 175, 255, 0.35)');
+      g.addColorStop(1.0, 'rgba(0, 60, 255, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function buildBlueSpiderLily() {
+      // A. Layered Curling Petals (~60 petals in 3 overlapping rings)
+      const pPos = [], pUvs = [], pSeeds = [], pIdx = [];
+      let vOff = 0;
+      const rings = [
+        { count: 18, r0: 0.20, len: 0.72, w: 0.068, lift: 0.22, curl: 0.34, yOff: 0.02 },
+        { count: 20, r0: 0.23, len: 0.88, w: 0.076, lift: 0.14, curl: 0.44, yOff: 0.00 },
+        { count: 22, r0: 0.26, len: 0.96, w: 0.072, lift: 0.06, curl: 0.52, yOff: -0.02 }
+      ];
+      const segs = 8;
+
+      for (const ring of rings) {
+        for (let i = 0; i < ring.count; i++) {
+          const ang = (i / ring.count) * Math.PI * 2 + (rand() - 0.5) * 0.14;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const tx = -sa, tz = ca;
+          const seed = rand();
+          const len = ring.len * lerp(0.88, 1.14, rand());
+
+          for (let s = 0; s <= segs; s++) {
+            const t = s / segs;
+            const r = ring.r0 + len * (t * 1.04 - t * t * t * 0.18);
+            const y = ring.yOff + Math.sin(t * Math.PI * 0.68) * ring.lift - Math.pow(t, 2.2) * ring.curl;
+            const w = ring.w * Math.sin(t * Math.PI * 0.82 + 0.18) * (1.0 - t * 0.52);
+
+            pPos.push(ca * r - tx * w, y, sa * r - tz * w);
+            pPos.push(ca * r + tx * w, y, sa * r + tz * w);
+            pUvs.push(0, t, 1, t);
+            pSeeds.push(seed, seed);
+          }
+
+          for (let s = 0; s < segs; s++) {
+            const a = vOff + s * 2;
+            pIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          }
+          vOff += (segs + 1) * 2;
+        }
+      }
+
+      const petalGeo = new THREE.BufferGeometry();
+      petalGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos, 3));
+      petalGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUvs, 2));
+      petalGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(pSeeds, 1));
+      petalGeo.setIndex(pIdx);
+
+      const petalMat = new THREE.ShaderMaterial({
+        uniforms: blueLilyUniforms,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uBeatTime;
+          varying vec2 vUv;
+          varying float vSeed;
+          ${BEAT_GLSL}
+          void main() {
+            vUv = uv;
+            vSeed = aSeed;
+            float b = beatFn(uBeatTime, 0.0);
+            vec3 pos = position;
+            float t = uv.y;
+            float sway = sin(uTime * 1.6 + aSeed * 6.2831 + t * 2.0) * 0.025 * t;
+            pos.y += sway + b * 0.055 * t;
+            pos.xz *= 1.0 + b * 0.045 * t;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying float vSeed;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            float t = vUv.y;
+            float edge = abs(vUv.x - 0.5) * 2.0;
+
+            vec3 deepBlue = vec3(0.03, 0.21, 1.0);
+            vec3 azure = vec3(0.12, 0.56, 1.0);
+            vec3 cyan = vec3(0.22, 0.78, 1.0);
+            vec3 icy = vec3(0.72, 0.96, 1.0);
+
+            vec3 col = mix(deepBlue, azure, smoothstep(0.0, 0.45, t));
+            col = mix(col, cyan, smoothstep(0.35, 0.80, t));
+            col = mix(col, icy, smoothstep(0.65, 1.0, t) * 0.7 + pow(edge, 2.2) * 0.55);
+
+            // Subtle longitudinal rib glow
+            float rib = pow(1.0 - edge, 4.0) * 0.35;
+            col += icy * rib;
+
+            float alpha = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.82, 1.0, t));
+            alpha *= (0.48 + 0.52 * (1.0 - pow(edge, 1.8)));
+            gl_FragColor = vec4(col * 1.15, alpha * 0.72 * uOpacity);
+          }
+        `
+      });
+
+      blueLilyGroup.add(new THREE.Mesh(petalGeo, petalMat));
+
+      // B. Radiating Stamen Crown (~168 ultra-slender curving upright filaments)
+      const numStamens = 168;
+      const sSegs = 10;
+      const sPos = [], sUvs = [], sSeeds = [], sIdx = [];
+      const tipPos = [], tipSeeds = [];
+      let sOff = 0;
+
+      for (let i = 0; i < numStamens; i++) {
+        const ang = (i / numStamens) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const tx = -sa, tz = ca;
+        const r0 = lerp(0.19, 0.31, rand());
+        const h = lerp(0.55, 1.42, Math.pow(rand(), 0.85));
+        const flare = lerp(0.18, 0.62, rand()) * (h / 1.1);
+        const seed = rand();
+
+        for (let s = 0; s <= sSegs; s++) {
+          const t = s / sSegs;
+          const r = r0 + Math.pow(t, 1.65) * flare;
+          const y = t * h - Math.pow(t, 3.2) * 0.08;
+          const w = lerp(0.0085, 0.0028, t);
+
+          sPos.push(ca * r - tx * w, y, sa * r - tz * w);
+          sPos.push(ca * r + tx * w, y, sa * r + tz * w);
+          sUvs.push(0, t, 1, t);
+          sSeeds.push(seed, seed);
+
+          if (s === sSegs) {
+            tipPos.push(ca * r, y, sa * r);
+            tipSeeds.push(seed);
+          }
+        }
+
+        for (let s = 0; s < sSegs; s++) {
+          const a = sOff + s * 2;
+          sIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+        sOff += (sSegs + 1) * 2;
+      }
+
+      const stamenGeo = new THREE.BufferGeometry();
+      stamenGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+      stamenGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUvs, 2));
+      stamenGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(sSeeds, 1));
+      stamenGeo.setIndex(sIdx);
+
+      const stamenMat = new THREE.ShaderMaterial({
+        uniforms: blueLilyUniforms,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uBeatTime;
+          varying vec2 vUv;
+          ${BEAT_GLSL}
+          void main() {
+            vUv = uv;
+            float t = uv.y;
+            float b = beatFn(uBeatTime, 0.0);
+            vec3 pos = position;
+            float swayX = sin(uTime * 1.45 + aSeed * 12.566) * 0.045 * t * t;
+            float swayZ = cos(uTime * 1.25 + aSeed * 9.424) * 0.045 * t * t;
+            pos.x += swayX;
+            pos.z += swayZ;
+            pos.y *= 1.0 + b * 0.045 * t;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            float t = vUv.y;
+            vec3 col = mix(vec3(0.05, 0.28, 1.0), vec3(0.75, 0.96, 1.0), pow(t, 1.2));
+            float alpha = smoothstep(0.0, 0.08, t) * (0.35 + 0.55 * t);
+            gl_FragColor = vec4(col * 1.15, alpha * 0.62 * uOpacity);
+          }
+        `
+      });
+
+      blueLilyGroup.add(new THREE.Mesh(stamenGeo, stamenMat));
+
+      // C. Glowing Anther Tips (locked to exact stamen tip displacement)
+      const tipGeo = new THREE.BufferGeometry();
+      tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(tipPos, 3));
+      tipGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(tipSeeds, 1));
+
+      const tipMat = new THREE.ShaderMaterial({
+        uniforms: {
+          ...blueLilyUniforms,
+          uTex: { value: createGlowTexture() },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uBeatTime;
+          uniform float uPixelRatio;
+          varying float vShimmer;
+          ${BEAT_GLSL}
+          void main() {
+            float b = beatFn(uBeatTime, 0.0);
+            vec3 pos = position;
+            pos.x += sin(uTime * 1.45 + aSeed * 12.566) * 0.045;
+            pos.z += cos(uTime * 1.25 + aSeed * 9.424) * 0.045;
+            pos.y *= 1.0 + b * 0.045;
+
+            vShimmer = 0.72 + 0.28 * sin(uTime * 4.2 + aSeed * 31.415) + b * 0.35;
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = clamp((135.0 * uPixelRatio) / max(-mv.z, 0.4), 2.5, 22.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uTex;
+          uniform float uOpacity;
+          varying float vShimmer;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            vec4 tex = texture2D(uTex, gl_PointCoord);
+            gl_FragColor = vec4(tex.rgb * 1.55 * vShimmer, tex.a * uOpacity);
+          }
+        `
+      });
+
+      blueLilyGroup.add(new THREE.Points(tipGeo, tipMat));
+
+      // D. Abyssal Center Void (pitch-black portal ring inside the crown)
+      const voidMat = new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        side: THREE.DoubleSide
+      });
+      const voidCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.16, 0.55, 28, 1, true), voidMat);
+      voidCyl.position.y = -0.22;
+      blueLilyGroup.add(voidCyl);
+
+      const voidDisc = new THREE.Mesh(new THREE.CircleGeometry(0.195, 28), voidMat);
+      voidDisc.rotation.x = -Math.PI / 2;
+      voidDisc.position.y = -0.02;
+      blueLilyGroup.add(voidDisc);
+    }
+    buildBlueSpiderLily();
+
+    // =========================================================================
+    // 12. RECURSIVE DIVE TUNNEL GROUP (~750 DARK-CRIMSON LILIES + SPORES)
+    // =========================================================================
+    const tunnelGroup = new THREE.Group();
+    tunnelGroup.visible = false;
+    scene.add(tunnelGroup);
+
+    const tunnelUniforms = {
+      uTime: heartUniforms.uTime,
+      uScroll: { value: 0 },
+      uOpacity: { value: 0 }
+    };
+
+    const TUNNEL_HEIGHT = 24.0;
+
+    function buildTunnel() {
+      const count = 750;
+      const tGeo = createSpiderLilyGeometry();
+      const tMat = new THREE.ShaderMaterial({
+        uniforms: tunnelUniforms,
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: /* glsl */ `
+          attribute float aPart;
+          attribute vec3 aOffset; // x: angle, y: y0, z: radius
+          attribute vec3 aTSeed;  // x: scale, y: spin, z: hueVar
+
+          uniform float uTime;
+          uniform float uScroll;
+          uniform float uOpacity;
+
+          varying float vPart;
+          varying float vFade;
+          varying float vHue;
+
+          mat3 rotY(float a) {
+            float c = cos(a), s = sin(a);
+            return mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c);
+          }
+
+          void main() {
+            vPart = aPart;
+            vHue = aTSeed.z;
+
+            float H = ${TUNNEL_HEIGHT.toFixed(1)};
+            float y = mod(aOffset.y + uScroll, H) - H * 0.72;
+            float ang = aOffset.x + uTime * 0.16;
+            float r = aOffset.z;
+
+            // Orient lily inward toward the central shaft
+            vec3 local = position * (aTSeed.x * 2.1);
+            local = rotY(aTSeed.y) * local;
+            // Tilt upward slightly so petals rush past dramatically
+            vec3 pos = vec3(cos(ang) * r, y, sin(ang) * r) + local;
+
+            vec4 wp = modelMatrix * vec4(pos, 1.0);
+            float dist = length(cameraPosition - wp.xyz);
+            vFade = smoothstep(20.0, 6.0, dist) * smoothstep(0.6, 2.2, dist) * uOpacity;
+
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vPart;
+          varying float vFade;
+          varying float vHue;
+          void main() {
+            if (vFade <= 0.005) discard;
+            vec3 darkCrimson = vec3(0.42, 0.015, 0.055);
+            vec3 deepRed = vec3(0.76, 0.04, 0.09);
+            vec3 col = mix(darkCrimson, deepRed, vHue);
+            float shade = vPart < 1.5 ? mix(0.25, 1.15, vPart) : 0.95;
+            gl_FragColor = vec4(col * shade, vFade * 0.88);
+          }
+        `
+      });
+
+      const tMesh = new THREE.InstancedMesh(tGeo, tMat, count);
+      const offsets = new Float32Array(count * 3);
+      const seeds = new Float32Array(count * 3);
+
+      for (let i = 0; i < count; i++) {
+        offsets[i * 3] = rand() * Math.PI * 2;
+        offsets[i * 3 + 1] = rand() * TUNNEL_HEIGHT;
+        offsets[i * 3 + 2] = lerp(1.15, 3.85, Math.pow(rand(), 0.75));
+        seeds[i * 3] = lerp(0.75, 1.85, rand());
+        seeds[i * 3 + 1] = rand() * Math.PI * 2;
+        seeds[i * 3 + 2] = rand();
+
+        dummy.position.set(0, 0, 0);
+        dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        tMesh.setMatrixAt(i, dummy.matrix);
+      }
+
+      tGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+      tGeo.setAttribute('aTSeed', new THREE.InstancedBufferAttribute(seeds, 3));
+      tMesh.instanceMatrix.needsUpdate = true;
+      tMesh.frustumCulled = false;
+      tunnelGroup.add(tMesh);
+
+      // Faint drifting dark-red micro-spores
+      const sporeCount = 200;
+      const spPos = new Float32Array(sporeCount * 3);
+      for (let i = 0; i < sporeCount; i++) {
+        const a = rand() * Math.PI * 2;
+        const r = lerp(0.55, 4.2, rand());
+        spPos[i * 3] = Math.cos(a) * r;
+        spPos[i * 3 + 1] = (rand() - 0.5) * TUNNEL_HEIGHT;
+        spPos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const spGeo = new THREE.BufferGeometry();
+      spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+      const spMat = new THREE.ShaderMaterial({
+        uniforms: tunnelUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          uniform float uScroll;
+          uniform float uOpacity;
+          varying float vA;
+          void main() {
+            float H = ${TUNNEL_HEIGHT.toFixed(1)};
+            vec3 p = position;
+            p.y = mod(p.y + uScroll * 1.35 + H * 0.5, H) - H * 0.72;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            vA = smoothstep(18.0, 4.0, -mv.z) * uOpacity * 0.65;
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = clamp(28.0 / max(-mv.z, 0.5), 1.5, 6.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vA;
+          void main() {
+            float d = length(gl_PointCoord - 0.5) * 2.0;
+            if (d > 1.0) discard;
+            gl_FragColor = vec4(0.85, 0.12, 0.18, (1.0 - d * d) * vA);
+          }
+        `
+      });
+      const spores = new THREE.Points(spGeo, spMat);
+      spores.frustumCulled = false;
+      tunnelGroup.add(spores);
+    }
+    buildTunnel();
+
+    // =========================================================================
+    // 13. WEB AUDIO API HEARTBEAT (60 BPM) + FAINT DARK AMBIENT DRONE
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let audioEnabled = false;
+    let lastBeatPhase = 0;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioCtx = new AudioContextClass();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.0;
+      masterGain.connect(audioCtx.destination);
+
+      // Faint dark ambient low drone
+      const droneFilter = audioCtx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.value = 115;
+
+      const droneGain = audioCtx.createGain();
+      droneGain.gain.value = 0.06;
+
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.value = 44.0;
+
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.value = 65.8;
+
+      osc1.connect(droneFilter);
+      osc2.connect(droneFilter);
+      droneFilter.connect(droneGain);
+      droneGain.connect(masterGain);
+
+      osc1.start();
+      osc2.start();
+    }
+
+    function triggerThump(startFreq, endFreq, peakGain, duration) {
+      if (!audioCtx || !audioEnabled || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+
+      filter.type = 'lowpass';
+      filter.frequency.value = 140;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function setAudio(enabled) {
+      audioEnabled = enabled;
+      if (enabled) {
+        initAudio();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (masterGain) {
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.linearRampToValueAtTime(0.9, audioCtx.currentTime + 0.25);
+        }
+      } else if (masterGain && audioCtx) {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.2);
+      }
+      document.getElementById('icon-muted').style.display = enabled ? 'none' : 'block';
+      document.getElementById('icon-sound').style.display = enabled ? 'block' : 'none';
+      document.getElementById('btn-audio').classList.toggle('active', enabled);
+    }
+
+    // =========================================================================
+    // 14. RESPONSIVE FRAMING & CAMERA RECURSION
+    // =========================================================================
+    const CYCLE_DURATION = 11.0; // seconds per infinite loop
+    let baseDist = 7.4;
+    let frontTargetY = -0.32;
+
+    function updateResponsiveFraming() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / h;
+
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+
+      // Fit full heart + blue lily crown cleanly in the upper ~68% of the viewport
+      if (aspect < 0.75) {
+        baseDist = lerp(9.8, 8.2, clamp((aspect - 0.45) / 0.30, 0, 1));
+        frontTargetY = -0.42;
+      } else if (aspect < 1.2) {
+        baseDist = lerp(8.2, 7.2, (aspect - 0.75) / 0.45);
+        frontTargetY = -0.35;
+      } else {
+        baseDist = 7.0;
+        frontTargetY = -0.30;
+      }
+
+      if (freeOrbit) {
+        controls.target.set(0, 0.28, 0);
+      }
+    }
+
+    window.addEventListener('resize', updateResponsiveFraming);
+
+    // =========================================================================
+    // 15. INTERACTIVE CONTROLS & IDLE FADE
+    // =========================================================================
+    let isPaused = false;
+    let freeOrbit = false;
+    let codeVisible = true;
+    let elapsed = 0;
+    let cycleTime = 0;
+
+    const controlsEl = document.getElementById('controls');
+    const toastEl = document.getElementById('toast');
+    const vignetteEl = document.getElementById('vignette');
+    let idleTimer = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+    }
+
+    function resetIdleTimer() {
+      controlsEl.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => controlsEl.classList.add('idle'), 2800);
+    }
+
+    ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+    resetIdleTimer();
+
+    function togglePlay() {
+      isPaused = !isPaused;
+      document.body.classList.toggle('paused', isPaused);
+      document.getElementById('icon-pause').style.display = isPaused ? 'none' : 'block';
+      document.getElementById('icon-play').style.display = isPaused ? 'block' : 'none';
+      showToast(isPaused ? 'Paused' : 'Playing');
+    }
+
+    function toggleCameraMode() {
+      freeOrbit = !freeOrbit;
+      document.getElementById('btn-camera').classList.toggle('active', freeOrbit);
+
+      if (freeOrbit) {
+        // Immediately show full lit heart at scale 1.0 and hand over to OrbitControls
+        tunnelGroup.visible = false;
+        heartGroup.visible = true;
+        heartGroup.scale.setScalar(1.0);
+        heartGroup.position.set(0, 0, 0);
+        heartGroup.rotation.set(0, 0, 0);
+        heartUniforms.uReveal.value = 1.0;
+        heartUniforms.uOpacity.value = 1.0;
+        coreMat.opacity = 1.0;
+        blueLilyUniforms.uOpacity.value = 1.0;
+        vignetteEl.style.opacity = '1';
+
+        camera.position.set(0.35, 0.35, baseDist);
+        controls.target.set(0, 0.25, 0);
+        controls.enabled = true;
+        controls.update();
+        showToast('Free Orbit');
+      } else {
+        controls.enabled = false;
+        // Resume cleanly at start of reveal/front pose
+        cycleTime = CYCLE_DURATION * 0.85;
+        showToast('Auto Recursive Loop');
+      }
+    }
+
+    function toggleCode() {
+      codeVisible = !codeVisible;
+      document.getElementById('code-overlay').classList.toggle('hidden', !codeVisible);
+      document.getElementById('btn-code').classList.toggle('active', codeVisible);
+      showToast(codeVisible ? 'Code Visible' : 'Code Hidden');
+    }
+
+    document.getElementById('btn-play').addEventListener('click', togglePlay);
+    document.getElementById('btn-camera').addEventListener('click', toggleCameraMode);
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      setAudio(!audioEnabled);
+      showToast(audioEnabled ? 'Audio On' : 'Audio Muted');
+    });
+    document.getElementById('btn-code').addEventListener('click', toggleCode);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'c' || e.key === 'C') {
+        toggleCode();
+      } else if (e.key === 'o' || e.key === 'O') {
+        toggleCameraMode();
+      } else if (e.key === 'm' || e.key === 'M') {
+        setAudio(!audioEnabled);
+        showToast(audioEnabled ? 'Audio On' : 'Audio Muted');
+      }
+    });
+
+    // =========================================================================
+    // 16. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camPos = new THREE.Vector3();
+    const camTarget = new THREE.Vector3();
+    const frontPos = new THREE.Vector3();
+    const crownPos = new THREE.Vector3(AORTA_X, AORTA_Y, AORTA_Z);
+    let tunnelScroll = 0;
+
+    function updateRecursiveLoop(u, dt) {
+      // Exact front 3/4 pose (matched identically at u = 0.0 and u = 1.0)
+      frontPos.set(0.28, 0.35, baseDist);
+      const frontTarget = new THREE.Vector3(0, frontTargetY, 0);
+
+      let heartScale = 1.0;
+      let reveal = 1.0;
+      let heartOp = 1.0;
+      let lilyOp = 1.0;
+      let tunnelOp = 0.0;
+      let heartRotY = 0.0;
+
+      if (u < 0.20) {
+        // Phase 1 — Arc & Dive into the Aorta (0.00 -> 0.20)
+        const t = smootherstep(0.0, 0.20, u);
+        // Spherical arc from front to straight above crown
+        const phi = lerp(Math.PI * 0.48, 0.02, t);
+        const theta = lerp(0.04, 0.12, t);
+        const dist = lerp(baseDist, 0.22, Math.pow(t, 1.35));
+
+        camTarget.copy(frontTarget).lerp(crownPos, smoothstep(0.0, 0.14, u));
+        camPos.set(
+          camTarget.x + Math.sin(phi) * Math.sin(theta) * dist,
+          camTarget.y + Math.cos(phi) * dist,
+          camTarget.z + Math.sin(phi) * Math.cos(theta) * dist
+        );
+
+        heartOp = 1.0 - smoothstep(0.15, 0.20, u);
+        lilyOp = 1.0 - smoothstep(0.17, 0.20, u);
+        tunnelOp = smoothstep(0.16, 0.20, u);
+      } else if (u < 0.42) {
+        // Phase 2 — Fall Through the Hollow Dark Heart (0.20 -> 0.42)
+        const drift = (u - 0.20) / 0.22;
+        camPos.set(Math.sin(drift * Math.PI * 2) * 0.06, 0.2, Math.cos(drift * Math.PI * 2) * 0.06);
+        camTarget.set(0, -10.0, 0);
+
+        heartOp = 0.0;
+        lilyOp = 0.0;
+        tunnelOp = 1.0 - smoothstep(0.36, 0.42, u) * 0.5;
+        tunnelScroll += dt * 13.5;
+
+        // Next blue lily begins emerging as a tiny dot at u = 0.34
+        if (u > 0.34) {
+          const et = (u - 0.34) / 0.26; // continues through phase 3
+          heartScale = (1 / 24) * Math.pow(24, smoothstep(0, 1, et));
+          reveal = 0.0;
+          lilyOp = smoothstep(0.34, 0.40, u);
+          heartOp = 1.0;
+        }
+      } else if (u < 0.62) {
+        // Phase 3 — Next Blue Lily Emerges & Camera Arcs Back (0.42 -> 0.62)
+        const t = (u - 0.42) / 0.20;
+        const st = smootherstep(0.42, 0.62, u);
+
+        const et = clamp((u - 0.34) / 0.24, 0, 1);
+        heartScale = (1 / 24) * Math.pow(24, smootherstep(0, 1, et));
+
+        tunnelOp = (1.0 - smoothstep(0.42, 0.50, u)) * 0.5;
+        tunnelScroll += dt * lerp(13.5, 4.0, t);
+
+        const phi = lerp(0.02, Math.PI * 0.48, st);
+        const theta = lerp(-0.18, -0.10, st);
+        const dist = lerp(5.2, baseDist, st);
+
+        const scaledCrown = crownPos.clone().multiplyScalar(heartScale);
+        camTarget.copy(scaledCrown).lerp(frontTarget, st);
+        camPos.set(
+          camTarget.x + Math.sin(phi) * Math.sin(theta) * dist,
+          camTarget.y + Math.cos(phi) * dist,
+          camTarget.z + Math.sin(phi) * Math.cos(theta) * dist
+        );
+
+        // Heart sits in pitch-black silhouette until u = 0.58
+        reveal = smootherstep(0.58, 0.80, u);
+        heartOp = 1.0;
+        lilyOp = 1.0;
+      } else {
+        // Phase 4 — Lighting Reveal & Heartbeat (0.62 -> 1.00)
+        const t = (u - 0.62) / 0.38;
+        const st = smootherstep(0.62, 1.00, u);
+
+        heartScale = 1.0;
+        reveal = smootherstep(0.58, 0.80, u);
+        heartOp = 1.0;
+        lilyOp = 1.0;
+        tunnelOp = 0.0;
+
+        // Gentle orbit that lands identically on frontPos at u = 1.00
+        const theta = lerp(-0.10, 0.04, st) + Math.sin(t * Math.PI) * 0.08;
+        const phi = Math.PI * 0.48;
+        camTarget.copy(frontTarget);
+        camPos.set(
+          camTarget.x + Math.sin(phi) * Math.sin(theta) * baseDist,
+          camTarget.y + Math.cos(phi) * baseDist + Math.sin(t * Math.PI) * 0.12,
+          camTarget.z + Math.sin(phi) * Math.cos(theta) * baseDist
+        );
+        heartRotY = Math.sin(t * Math.PI * 2) * 0.06;
+      }
+
+      // Apply transforms & uniforms
+      heartGroup.visible = heartOp > 0.005 || lilyOp > 0.005;
+      heartGroup.scale.setScalar(heartScale);
+      heartGroup.rotation.y = heartRotY;
+
+      // Center heart depth smoothly during top-down emergence
+      if (u >= 0.34 && u < 0.62) {
+        const lift = lerp(-5.5, 0.0, smootherstep(0.34, 0.58, u));
+        heartGroup.position.set(0, lift, 0);
+      } else {
+        heartGroup.position.set(0, 0, 0);
+      }
+
+      heartUniforms.uReveal.value = reveal;
+      heartUniforms.uOpacity.value = heartOp;
+      coreMat.opacity = heartOp;
+      blueLilyUniforms.uOpacity.value = lilyOp;
+
+      tunnelGroup.visible = tunnelOp > 0.005;
+      tunnelUniforms.uOpacity.value = tunnelOp;
+      tunnelUniforms.uScroll.value = tunnelScroll;
+      tunnelGroup.position.set(camPos.x, camPos.y, camPos.z);
+
+      vignetteEl.style.opacity = String(0.15 + 0.85 * reveal * heartOp);
+
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = isPaused ? 0 : rawDt;
+
+      elapsed += dt;
+      cycleTime = (cycleTime + dt) % CYCLE_DURATION;
+
+      heartUniforms.uTime.value = elapsed;
+      heartUniforms.uBeatTime.value = elapsed; // Exact 60 BPM (1 beat/sec)
+
+      // Sync Web Audio lub-dub to exact beat(t) peaks (0.12 and 0.36)
+      if (!isPaused && audioEnabled) {
+        const phase = elapsed % 1.0;
+        if (lastBeatPhase < 0.12 && phase >= 0.12) {
+          triggerThump(82, 38, 0.24, 0.18); // lub
+        }
+        if (lastBeatPhase < 0.36 && phase >= 0.36) {
+          triggerThump(64, 32, 0.14, 0.15); // dub
+        }
+        lastBeatPhase = phase;
+      }
+
+      if (freeOrbit) {
+        controls.update();
+      } else {
+        const u = cycleTime / CYCLE_DURATION;
+        updateRecursiveLoop(u, dt);
+      }
+
+      composer.render();
+    }
+
+    // Initialize framing and start animation loop on load
+    window.addEventListener('load', () => {
+      updateResponsiveFraming();
+      animate();
+    });
+  </script>
+</body>
+</html>
